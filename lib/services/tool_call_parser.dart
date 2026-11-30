@@ -17,9 +17,6 @@ class ParseResult {
 }
 
 class ToolCallParser {
-  static const _open = '<tool_call>';
-  static const _close = '</tool_call>';
-
   /// Matches any casing and optional attributes/suffixes models like to add,
   /// e.g. `<tool_call name="create_event">` or `</tool_call >`.
   static final _openRe = RegExp(r'<tool_call\b[^>]*>', caseSensitive: false);

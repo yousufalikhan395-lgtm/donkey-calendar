@@ -11,6 +11,7 @@ class ChatMessage {
   // Runtime-only calendar results (not persisted to chat history).
   final List<CalendarEvent>? savedEvents;
   final List<EventChange>? changes;
+  final List<String>? notes;
   final List<Map<String, dynamic>>? pendingBatch;
   final String? parseError;
 
@@ -22,15 +23,39 @@ class ChatMessage {
     this.imagePath,
     this.savedEvents,
     this.changes,
+    this.notes,
     this.pendingBatch,
     this.parseError,
   }) : timestamp = timestamp ?? DateTime.now();
 
-  ChatMessage copyWithContent(String content) => ChatMessage(
-        id: id, role: role, content: content, timestamp: timestamp,
-        imagePath: imagePath, savedEvents: savedEvents, changes: changes,
-        pendingBatch: pendingBatch, parseError: parseError,
+  ChatMessage copyWith({
+    String? content,
+    List<CalendarEvent>? savedEvents,
+    List<EventChange>? changes,
+    List<String>? notes,
+    List<Map<String, dynamic>>? pendingBatch,
+    String? parseError,
+    bool clearSavedEvents = false,
+    bool clearChanges = false,
+    bool clearNotes = false,
+    bool clearPendingBatch = false,
+    bool clearParseError = false,
+  }) =>
+      ChatMessage(
+        id: id,
+        role: role,
+        content: content ?? this.content,
+        timestamp: timestamp,
+        imagePath: imagePath,
+        savedEvents: clearSavedEvents ? null : (savedEvents ?? this.savedEvents),
+        changes: clearChanges ? null : (changes ?? this.changes),
+        notes: clearNotes ? null : (notes ?? this.notes),
+        pendingBatch:
+            clearPendingBatch ? null : (pendingBatch ?? this.pendingBatch),
+        parseError: clearParseError ? null : (parseError ?? this.parseError),
       );
+
+  ChatMessage copyWithContent(String content) => copyWith(content: content);
 
   Map<String, dynamic> toJson() => {
         'id': id, 'role': role, 'content': content,

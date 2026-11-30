@@ -88,6 +88,12 @@ class $CalendarEventsTable extends CalendarEvents
   late final GeneratedColumn<DateTime> reminderAt = GeneratedColumn<DateTime>(
       'reminder_at', aliasedName, true,
       type: DriftSqlType.dateTime, requiredDuringInsert: false);
+  static const VerificationMeta _remindersJsonMeta =
+      const VerificationMeta('remindersJson');
+  @override
+  late final GeneratedColumn<String> remindersJson = GeneratedColumn<String>(
+      'reminders_json', aliasedName, true,
+      type: DriftSqlType.string, requiredDuringInsert: false);
   static const VerificationMeta _sourceTypeMeta =
       const VerificationMeta('sourceType');
   @override
@@ -141,6 +147,7 @@ class $CalendarEventsTable extends CalendarEvents
         allDay,
         reminderEnabled,
         reminderAt,
+        remindersJson,
         sourceType,
         sourceMessageId,
         rawAiPayload,
@@ -217,6 +224,12 @@ class $CalendarEventsTable extends CalendarEvents
           reminderAt.isAcceptableOrUnknown(
               data['reminder_at']!, _reminderAtMeta));
     }
+    if (data.containsKey('reminders_json')) {
+      context.handle(
+          _remindersJsonMeta,
+          remindersJson.isAcceptableOrUnknown(
+              data['reminders_json']!, _remindersJsonMeta));
+    }
     if (data.containsKey('source_type')) {
       context.handle(
           _sourceTypeMeta,
@@ -284,6 +297,8 @@ class $CalendarEventsTable extends CalendarEvents
           .read(DriftSqlType.bool, data['${effectivePrefix}reminder_enabled'])!,
       reminderAt: attachedDatabase.typeMapping
           .read(DriftSqlType.dateTime, data['${effectivePrefix}reminder_at']),
+      remindersJson: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}reminders_json']),
       sourceType: attachedDatabase.typeMapping
           .read(DriftSqlType.string, data['${effectivePrefix}source_type'])!,
       sourceMessageId: attachedDatabase.typeMapping.read(
@@ -318,6 +333,10 @@ class CalendarEvent extends DataClass implements Insertable<CalendarEvent> {
   final bool allDay;
   final bool reminderEnabled;
   final DateTime? reminderAt;
+
+  /// JSON list of reminder rules, e.g. [{"minutes_before": 1440}].
+  /// Null/empty falls back to [reminderAt] or the default lead time.
+  final String? remindersJson;
   final String sourceType;
   final String? sourceMessageId;
   final String? rawAiPayload;
@@ -337,6 +356,7 @@ class CalendarEvent extends DataClass implements Insertable<CalendarEvent> {
       required this.allDay,
       required this.reminderEnabled,
       this.reminderAt,
+      this.remindersJson,
       required this.sourceType,
       this.sourceMessageId,
       this.rawAiPayload,
@@ -371,6 +391,9 @@ class CalendarEvent extends DataClass implements Insertable<CalendarEvent> {
     map['reminder_enabled'] = Variable<bool>(reminderEnabled);
     if (!nullToAbsent || reminderAt != null) {
       map['reminder_at'] = Variable<DateTime>(reminderAt);
+    }
+    if (!nullToAbsent || remindersJson != null) {
+      map['reminders_json'] = Variable<String>(remindersJson);
     }
     map['source_type'] = Variable<String>(sourceType);
     if (!nullToAbsent || sourceMessageId != null) {
@@ -412,6 +435,9 @@ class CalendarEvent extends DataClass implements Insertable<CalendarEvent> {
       reminderAt: reminderAt == null && nullToAbsent
           ? const Value.absent()
           : Value(reminderAt),
+      remindersJson: remindersJson == null && nullToAbsent
+          ? const Value.absent()
+          : Value(remindersJson),
       sourceType: Value(sourceType),
       sourceMessageId: sourceMessageId == null && nullToAbsent
           ? const Value.absent()
@@ -441,6 +467,7 @@ class CalendarEvent extends DataClass implements Insertable<CalendarEvent> {
       allDay: serializer.fromJson<bool>(json['allDay']),
       reminderEnabled: serializer.fromJson<bool>(json['reminderEnabled']),
       reminderAt: serializer.fromJson<DateTime?>(json['reminderAt']),
+      remindersJson: serializer.fromJson<String?>(json['remindersJson']),
       sourceType: serializer.fromJson<String>(json['sourceType']),
       sourceMessageId: serializer.fromJson<String?>(json['sourceMessageId']),
       rawAiPayload: serializer.fromJson<String?>(json['rawAiPayload']),
@@ -465,6 +492,7 @@ class CalendarEvent extends DataClass implements Insertable<CalendarEvent> {
       'allDay': serializer.toJson<bool>(allDay),
       'reminderEnabled': serializer.toJson<bool>(reminderEnabled),
       'reminderAt': serializer.toJson<DateTime?>(reminderAt),
+      'remindersJson': serializer.toJson<String?>(remindersJson),
       'sourceType': serializer.toJson<String>(sourceType),
       'sourceMessageId': serializer.toJson<String?>(sourceMessageId),
       'rawAiPayload': serializer.toJson<String?>(rawAiPayload),
@@ -487,6 +515,7 @@ class CalendarEvent extends DataClass implements Insertable<CalendarEvent> {
           bool? allDay,
           bool? reminderEnabled,
           Value<DateTime?> reminderAt = const Value.absent(),
+          Value<String?> remindersJson = const Value.absent(),
           String? sourceType,
           Value<String?> sourceMessageId = const Value.absent(),
           Value<String?> rawAiPayload = const Value.absent(),
@@ -506,6 +535,8 @@ class CalendarEvent extends DataClass implements Insertable<CalendarEvent> {
         allDay: allDay ?? this.allDay,
         reminderEnabled: reminderEnabled ?? this.reminderEnabled,
         reminderAt: reminderAt.present ? reminderAt.value : this.reminderAt,
+        remindersJson:
+            remindersJson.present ? remindersJson.value : this.remindersJson,
         sourceType: sourceType ?? this.sourceType,
         sourceMessageId: sourceMessageId.present
             ? sourceMessageId.value
@@ -534,6 +565,9 @@ class CalendarEvent extends DataClass implements Insertable<CalendarEvent> {
           : this.reminderEnabled,
       reminderAt:
           data.reminderAt.present ? data.reminderAt.value : this.reminderAt,
+      remindersJson: data.remindersJson.present
+          ? data.remindersJson.value
+          : this.remindersJson,
       sourceType:
           data.sourceType.present ? data.sourceType.value : this.sourceType,
       sourceMessageId: data.sourceMessageId.present
@@ -563,6 +597,7 @@ class CalendarEvent extends DataClass implements Insertable<CalendarEvent> {
           ..write('allDay: $allDay, ')
           ..write('reminderEnabled: $reminderEnabled, ')
           ..write('reminderAt: $reminderAt, ')
+          ..write('remindersJson: $remindersJson, ')
           ..write('sourceType: $sourceType, ')
           ..write('sourceMessageId: $sourceMessageId, ')
           ..write('rawAiPayload: $rawAiPayload, ')
@@ -587,6 +622,7 @@ class CalendarEvent extends DataClass implements Insertable<CalendarEvent> {
       allDay,
       reminderEnabled,
       reminderAt,
+      remindersJson,
       sourceType,
       sourceMessageId,
       rawAiPayload,
@@ -609,6 +645,7 @@ class CalendarEvent extends DataClass implements Insertable<CalendarEvent> {
           other.allDay == this.allDay &&
           other.reminderEnabled == this.reminderEnabled &&
           other.reminderAt == this.reminderAt &&
+          other.remindersJson == this.remindersJson &&
           other.sourceType == this.sourceType &&
           other.sourceMessageId == this.sourceMessageId &&
           other.rawAiPayload == this.rawAiPayload &&
@@ -630,6 +667,7 @@ class CalendarEventsCompanion extends UpdateCompanion<CalendarEvent> {
   final Value<bool> allDay;
   final Value<bool> reminderEnabled;
   final Value<DateTime?> reminderAt;
+  final Value<String?> remindersJson;
   final Value<String> sourceType;
   final Value<String?> sourceMessageId;
   final Value<String?> rawAiPayload;
@@ -650,6 +688,7 @@ class CalendarEventsCompanion extends UpdateCompanion<CalendarEvent> {
     this.allDay = const Value.absent(),
     this.reminderEnabled = const Value.absent(),
     this.reminderAt = const Value.absent(),
+    this.remindersJson = const Value.absent(),
     this.sourceType = const Value.absent(),
     this.sourceMessageId = const Value.absent(),
     this.rawAiPayload = const Value.absent(),
@@ -671,6 +710,7 @@ class CalendarEventsCompanion extends UpdateCompanion<CalendarEvent> {
     this.allDay = const Value.absent(),
     this.reminderEnabled = const Value.absent(),
     this.reminderAt = const Value.absent(),
+    this.remindersJson = const Value.absent(),
     this.sourceType = const Value.absent(),
     this.sourceMessageId = const Value.absent(),
     this.rawAiPayload = const Value.absent(),
@@ -696,6 +736,7 @@ class CalendarEventsCompanion extends UpdateCompanion<CalendarEvent> {
     Expression<bool>? allDay,
     Expression<bool>? reminderEnabled,
     Expression<DateTime>? reminderAt,
+    Expression<String>? remindersJson,
     Expression<String>? sourceType,
     Expression<String>? sourceMessageId,
     Expression<String>? rawAiPayload,
@@ -717,6 +758,7 @@ class CalendarEventsCompanion extends UpdateCompanion<CalendarEvent> {
       if (allDay != null) 'all_day': allDay,
       if (reminderEnabled != null) 'reminder_enabled': reminderEnabled,
       if (reminderAt != null) 'reminder_at': reminderAt,
+      if (remindersJson != null) 'reminders_json': remindersJson,
       if (sourceType != null) 'source_type': sourceType,
       if (sourceMessageId != null) 'source_message_id': sourceMessageId,
       if (rawAiPayload != null) 'raw_ai_payload': rawAiPayload,
@@ -740,6 +782,7 @@ class CalendarEventsCompanion extends UpdateCompanion<CalendarEvent> {
       Value<bool>? allDay,
       Value<bool>? reminderEnabled,
       Value<DateTime?>? reminderAt,
+      Value<String?>? remindersJson,
       Value<String>? sourceType,
       Value<String?>? sourceMessageId,
       Value<String?>? rawAiPayload,
@@ -760,6 +803,7 @@ class CalendarEventsCompanion extends UpdateCompanion<CalendarEvent> {
       allDay: allDay ?? this.allDay,
       reminderEnabled: reminderEnabled ?? this.reminderEnabled,
       reminderAt: reminderAt ?? this.reminderAt,
+      remindersJson: remindersJson ?? this.remindersJson,
       sourceType: sourceType ?? this.sourceType,
       sourceMessageId: sourceMessageId ?? this.sourceMessageId,
       rawAiPayload: rawAiPayload ?? this.rawAiPayload,
@@ -809,6 +853,9 @@ class CalendarEventsCompanion extends UpdateCompanion<CalendarEvent> {
     if (reminderAt.present) {
       map['reminder_at'] = Variable<DateTime>(reminderAt.value);
     }
+    if (remindersJson.present) {
+      map['reminders_json'] = Variable<String>(remindersJson.value);
+    }
     if (sourceType.present) {
       map['source_type'] = Variable<String>(sourceType.value);
     }
@@ -848,6 +895,7 @@ class CalendarEventsCompanion extends UpdateCompanion<CalendarEvent> {
           ..write('allDay: $allDay, ')
           ..write('reminderEnabled: $reminderEnabled, ')
           ..write('reminderAt: $reminderAt, ')
+          ..write('remindersJson: $remindersJson, ')
           ..write('sourceType: $sourceType, ')
           ..write('sourceMessageId: $sourceMessageId, ')
           ..write('rawAiPayload: $rawAiPayload, ')
@@ -885,6 +933,7 @@ typedef $$CalendarEventsTableCreateCompanionBuilder = CalendarEventsCompanion
   Value<bool> allDay,
   Value<bool> reminderEnabled,
   Value<DateTime?> reminderAt,
+  Value<String?> remindersJson,
   Value<String> sourceType,
   Value<String?> sourceMessageId,
   Value<String?> rawAiPayload,
@@ -907,6 +956,7 @@ typedef $$CalendarEventsTableUpdateCompanionBuilder = CalendarEventsCompanion
   Value<bool> allDay,
   Value<bool> reminderEnabled,
   Value<DateTime?> reminderAt,
+  Value<String?> remindersJson,
   Value<String> sourceType,
   Value<String?> sourceMessageId,
   Value<String?> rawAiPayload,
@@ -961,6 +1011,9 @@ class $$CalendarEventsTableFilterComposer
 
   ColumnFilters<DateTime> get reminderAt => $composableBuilder(
       column: $table.reminderAt, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get remindersJson => $composableBuilder(
+      column: $table.remindersJson, builder: (column) => ColumnFilters(column));
 
   ColumnFilters<String> get sourceType => $composableBuilder(
       column: $table.sourceType, builder: (column) => ColumnFilters(column));
@@ -1028,6 +1081,10 @@ class $$CalendarEventsTableOrderingComposer
   ColumnOrderings<DateTime> get reminderAt => $composableBuilder(
       column: $table.reminderAt, builder: (column) => ColumnOrderings(column));
 
+  ColumnOrderings<String> get remindersJson => $composableBuilder(
+      column: $table.remindersJson,
+      builder: (column) => ColumnOrderings(column));
+
   ColumnOrderings<String> get sourceType => $composableBuilder(
       column: $table.sourceType, builder: (column) => ColumnOrderings(column));
 
@@ -1094,6 +1151,9 @@ class $$CalendarEventsTableAnnotationComposer
   GeneratedColumn<DateTime> get reminderAt => $composableBuilder(
       column: $table.reminderAt, builder: (column) => column);
 
+  GeneratedColumn<String> get remindersJson => $composableBuilder(
+      column: $table.remindersJson, builder: (column) => column);
+
   GeneratedColumn<String> get sourceType => $composableBuilder(
       column: $table.sourceType, builder: (column) => column);
 
@@ -1152,6 +1212,7 @@ class $$CalendarEventsTableTableManager extends RootTableManager<
             Value<bool> allDay = const Value.absent(),
             Value<bool> reminderEnabled = const Value.absent(),
             Value<DateTime?> reminderAt = const Value.absent(),
+            Value<String?> remindersJson = const Value.absent(),
             Value<String> sourceType = const Value.absent(),
             Value<String?> sourceMessageId = const Value.absent(),
             Value<String?> rawAiPayload = const Value.absent(),
@@ -1173,6 +1234,7 @@ class $$CalendarEventsTableTableManager extends RootTableManager<
             allDay: allDay,
             reminderEnabled: reminderEnabled,
             reminderAt: reminderAt,
+            remindersJson: remindersJson,
             sourceType: sourceType,
             sourceMessageId: sourceMessageId,
             rawAiPayload: rawAiPayload,
@@ -1194,6 +1256,7 @@ class $$CalendarEventsTableTableManager extends RootTableManager<
             Value<bool> allDay = const Value.absent(),
             Value<bool> reminderEnabled = const Value.absent(),
             Value<DateTime?> reminderAt = const Value.absent(),
+            Value<String?> remindersJson = const Value.absent(),
             Value<String> sourceType = const Value.absent(),
             Value<String?> sourceMessageId = const Value.absent(),
             Value<String?> rawAiPayload = const Value.absent(),
@@ -1215,6 +1278,7 @@ class $$CalendarEventsTableTableManager extends RootTableManager<
             allDay: allDay,
             reminderEnabled: reminderEnabled,
             reminderAt: reminderAt,
+            remindersJson: remindersJson,
             sourceType: sourceType,
             sourceMessageId: sourceMessageId,
             rawAiPayload: rawAiPayload,

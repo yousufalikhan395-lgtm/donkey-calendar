@@ -61,8 +61,8 @@ class _HomeScreenState extends State<HomeScreen> {
       builder: (ctx) => SafeArea(
         child: Column(mainAxisSize: MainAxisSize.min, children: [
           ListTile(
-            leading: const Icon(Icons.photo_library_outlined, color: AppColors.accent),
-            title: const Text('Choose from gallery',
+            leading: Icon(Icons.photo_library_outlined, color: AppColors.accent),
+            title: Text('Choose from gallery',
                 style: TextStyle(fontFamily: 'Inter', color: AppColors.text)),
             onTap: () {
               Navigator.pop(ctx);
@@ -70,8 +70,8 @@ class _HomeScreenState extends State<HomeScreen> {
             },
           ),
           ListTile(
-            leading: const Icon(Icons.photo_camera_outlined, color: AppColors.accent),
-            title: const Text('Take a photo',
+            leading: Icon(Icons.photo_camera_outlined, color: AppColors.accent),
+            title: Text('Take a photo',
                 style: TextStyle(fontFamily: 'Inter', color: AppColors.text)),
             onTap: () {
               Navigator.pop(ctx);
@@ -87,7 +87,7 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   Widget build(BuildContext context) {
     return Container(
-      decoration: const BoxDecoration(gradient: AppColors.bgGradient),
+      decoration: BoxDecoration(gradient: AppColors.bgGradient),
       child: Scaffold(
         backgroundColor: Colors.transparent,
         body: SafeArea(
@@ -150,7 +150,7 @@ class _HomeScreenState extends State<HomeScreen> {
           width: 46,
           height: 46,
           decoration: BoxDecoration(
-            color: Colors.white,
+            color: AppColors.surface,
             borderRadius: BorderRadius.circular(16),
             boxShadow: AppColors.cardShadow,
           ),
@@ -158,12 +158,12 @@ class _HomeScreenState extends State<HomeScreen> {
             borderRadius: BorderRadius.circular(16),
             child: Image.asset('assets/donkey.png', fit: BoxFit.cover,
                 errorBuilder: (_, __, ___) =>
-                    const Icon(Icons.pets, color: AppColors.accent)),
+                    Icon(Icons.pets, color: AppColors.accent)),
           ),
         ),
         const SizedBox(width: 12),
         RichText(
-          text: const TextSpan(
+          text: TextSpan(
             style: TextStyle(
                 fontFamily: 'Inter', fontSize: 26, letterSpacing: -0.8, color: AppColors.text),
             children: [
@@ -236,20 +236,20 @@ class _HomeScreenState extends State<HomeScreen> {
     return Container(
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.75),
+        color: AppColors.surface.withValues(alpha: 0.75),
         borderRadius: BorderRadius.circular(24),
       ),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Text(
           isToday ? 'Nothing due today. Enjoy the calm.' : 'Nothing due this day.',
-          style: const TextStyle(
+          style: TextStyle(
               fontFamily: 'Inter',
               fontSize: 16,
               fontWeight: FontWeight.w600,
               color: AppColors.text),
         ),
         const SizedBox(height: 6),
-        const Text('Tell the AI what your teacher said and it will appear here.',
+        Text('Tell the AI what your teacher said and it will appear here.',
             style: TextStyle(fontFamily: 'Inter', fontSize: 13.5, color: AppColors.muted)),
         const SizedBox(height: 12),
         Wrap(spacing: 8, runSpacing: 8, children: [
@@ -272,11 +272,11 @@ class _HomeScreenState extends State<HomeScreen> {
           borderRadius: BorderRadius.circular(100),
         ),
         child: Text(text,
-            style: const TextStyle(
+            style: TextStyle(
                 fontFamily: 'Inter',
                 fontSize: 12.5,
                 fontWeight: FontWeight.w600,
-                color: AppColors.accentDark)),
+                color: AppColors.accentInk)),
       ),
     );
   }
@@ -289,7 +289,7 @@ class _HomeScreenState extends State<HomeScreen> {
         margin: const EdgeInsets.only(bottom: 8),
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
         decoration: BoxDecoration(
-          color: Colors.white.withValues(alpha: 0.85),
+          color: AppColors.surface.withValues(alpha: 0.85),
           borderRadius: BorderRadius.circular(18),
         ),
         child: Row(children: [
@@ -305,17 +305,17 @@ class _HomeScreenState extends State<HomeScreen> {
               Text(e.title,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
+                  style: TextStyle(
                       fontFamily: 'Inter',
                       fontSize: 14,
                       fontWeight: FontWeight.w600,
                       color: AppColors.text)),
               Text(DateFormat('EEE, MMM d').format(e.dueDate),
-                  style: const TextStyle(
+                  style: TextStyle(
                       fontFamily: 'Inter', fontSize: 12, color: AppColors.muted)),
             ]),
           ),
-          const Icon(Icons.chevron_right_rounded, color: AppColors.muted),
+          Icon(Icons.chevron_right_rounded, color: AppColors.muted),
         ]),
       ),
     );
@@ -327,7 +327,7 @@ class _HomeScreenState extends State<HomeScreen> {
       child: Container(
         padding: const EdgeInsets.all(6),
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: AppColors.surface,
           borderRadius: BorderRadius.circular(100),
           boxShadow: AppColors.cardShadow,
         ),
@@ -338,8 +338,8 @@ class _HomeScreenState extends State<HomeScreen> {
               width: 46,
               height: 46,
               decoration:
-                  const BoxDecoration(color: AppColors.accentSoft, shape: BoxShape.circle),
-              child: const Icon(Icons.image_outlined, color: AppColors.accentDark, size: 22),
+                  BoxDecoration(color: AppColors.accentSoft, shape: BoxShape.circle),
+              child: Icon(Icons.image_outlined, color: AppColors.accentInk, size: 22),
             ),
           ),
           const SizedBox(width: 6),
@@ -347,7 +347,7 @@ class _HomeScreenState extends State<HomeScreen> {
             child: GestureDetector(
               onTap: () => widget.onOpenChat(),
               behavior: HitTestBehavior.opaque,
-              child: const Padding(
+              child: Padding(
                 padding: EdgeInsets.symmetric(vertical: 12),
                 child: Text('Type something…',
                     style: TextStyle(
@@ -361,8 +361,8 @@ class _HomeScreenState extends State<HomeScreen> {
               width: 46,
               height: 46,
               decoration:
-                  const BoxDecoration(color: AppColors.accentSoft, shape: BoxShape.circle),
-              child: const Icon(Icons.send_rounded, color: AppColors.accentDark, size: 22),
+                  BoxDecoration(color: AppColors.accentSoft, shape: BoxShape.circle),
+              child: Icon(Icons.send_rounded, color: AppColors.accentInk, size: 22),
             ),
           ),
         ]),

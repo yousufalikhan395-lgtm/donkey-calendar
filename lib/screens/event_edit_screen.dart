@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
 import '../db/app_database.dart';
+import '../models/reminder_spec.dart';
 import '../services/calendar_repository.dart';
 import '../services/reminder_scheduler.dart';
 import '../theme.dart';
@@ -27,6 +28,7 @@ class _EventEditScreenState extends State<EventEditScreen> {
   TimeOfDay? _start;
   TimeOfDay? _end;
   late bool _reminder;
+  late List<ReminderSpec> _specs;
   late String _category;
   bool _saving = false;
 
@@ -45,6 +47,13 @@ class _EventEditScreenState extends State<EventEditScreen> {
     _start = e?.startTime != null ? TimeOfDay.fromDateTime(e!.startTime!) : null;
     _end = e?.endTime != null ? TimeOfDay.fromDateTime(e!.endTime!) : null;
     _reminder = e?.reminderEnabled ?? true;
+    _specs = e == null
+        ? <ReminderSpec>[]
+        : (ReminderSpec.decode(e.remindersJson).isNotEmpty
+            ? ReminderSpec.decode(e.remindersJson)
+            : (e.reminderAt != null
+                ? [ReminderSpec(at: e.reminderAt)]
+                : <ReminderSpec>[]));
     _category = CategoryStyle.normalize(e?.category);
   }
 
@@ -76,6 +85,15 @@ class _EventEditScreenState extends State<EventEditScreen> {
         : (_combine(_start) ?? DateTime(_date.year, _date.month, _date.day, 9, 0));
     final end = _allDay ? null : _combine(_end);
     final date = DateTime(_date.year, _date.month, _date.day);
+    final specs = _reminder
+        ? (_specs.isEmpty
+            ? <ReminderSpec>[
+                _allDay ? ReminderSpec.allDayDefault : ReminderSpec.timedDefault
+              ]
+            : _specs)
+        : <ReminderSpec>[];
+    final reminderAt =
+        specs.firstWhere((s) => s.at != null, orElse: () => const ReminderSpec()).at;
     try {
       if (_isEdit) {
         final updated = await widget.repo.updateEvent(
@@ -91,11 +109,14 @@ class _EventEditScreenState extends State<EventEditScreen> {
           category: _category,
           notes: _clean(_notes),
           reminderEnabled: _reminder,
+          reminderAt: reminderAt,
+          remindersJson: ReminderSpec.encode(specs),
+          clearReminders: true,
+          clearReminderAt: true,
           clearLocation: _clean(_location) == null,
           clearCourse: _clean(_course) == null,
           clearNotes: _clean(_notes) == null,
         );
-        await widget.reminders.cancel(updated.id);
         await widget.reminders.schedule(updated);
       } else {
         final e = await widget.repo.create(
@@ -109,6 +130,8 @@ class _EventEditScreenState extends State<EventEditScreen> {
           category: _category,
           notes: _clean(_notes),
           reminderEnabled: _reminder,
+          reminderAt: reminderAt,
+          remindersJson: ReminderSpec.encode(specs),
           sourceType: 'manual',
         );
         await widget.reminders.schedule(e);
@@ -154,15 +177,106 @@ class _EventEditScreenState extends State<EventEditScreen> {
     if (mounted) Navigator.pop(context, true);
   }
 
+  static const _presets = <(String, int)>[
+    ('At start', 0),
+    ('30 min before', 30),
+    ('1 hour before', 60),
+    ('1 day before', 1440),
+  ];
+
+  Widget _presetChip((String, int) preset) {
+    final (label, minutes) = preset;
+    final selected =
+        _specs.any((s) => s.minutesBefore == minutes && s.at == null);
+    return GestureDetector(
+      onTap: () => setState(() {
+        if (selected) {
+          _specs = _specs
+              .where((s) => !(s.minutesBefore == minutes && s.at == null))
+              .toList();
+        } else {
+          _specs = [
+            ..._specs.where((s) => !(s.minutesBefore == minutes && s.at == null)),
+            ReminderSpec(minutesBefore: minutes),
+          ]..sort((a, b) => (b.minutesBefore ?? 0)
+              .compareTo(a.minutesBefore ?? 0));
+        }
+      }),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 8),
+        decoration: BoxDecoration(
+          color: selected ? AppColors.accent : AppColors.accentSoft,
+          borderRadius: BorderRadius.circular(100),
+        ),
+        child: Text(label,
+            style: TextStyle(
+                fontFamily: 'Inter',
+                fontSize: 12.5,
+                fontWeight: FontWeight.w600,
+                color: selected ? Colors.white : AppColors.accentInk)),
+      ),
+    );
+  }
+
+  Widget _customChip() {
+    final custom = _specs.where((s) => s.at != null).toList();
+    final label = custom.isEmpty ? 'Custom time…' : custom.first.label;
+    return GestureDetector(
+      onTap: _addCustomReminder,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 8),
+        decoration: BoxDecoration(
+          color: custom.isEmpty ? AppColors.surface2 : AppColors.accent,
+          borderRadius: BorderRadius.circular(100),
+          border: Border.all(
+              color: custom.isEmpty ? AppColors.line : AppColors.accent),
+        ),
+        child: Row(mainAxisSize: MainAxisSize.min, children: [
+          Icon(Icons.schedule_rounded,
+              size: 14,
+              color: custom.isEmpty ? AppColors.muted : Colors.white),
+          const SizedBox(width: 5),
+          Text(label,
+              style: TextStyle(
+                  fontFamily: 'Inter',
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w600,
+                  color: custom.isEmpty ? AppColors.text : Colors.white)),
+        ]),
+      ),
+    );
+  }
+
+  Future<void> _addCustomReminder() async {
+    final d = await showDatePicker(
+      context: context,
+      initialDate: _date,
+      firstDate: DateTime(2000),
+      lastDate: DateTime(2100),
+    );
+    if (d == null || !mounted) return;
+    final t = await showTimePicker(
+      context: context,
+      initialTime: const TimeOfDay(hour: 8, minute: 0),
+    );
+    if (t == null) return;
+    setState(() {
+      _specs = [
+        ..._specs.where((s) => s.at == null),
+        ReminderSpec(at: DateTime(d.year, d.month, d.day, t.hour, t.minute)),
+      ];
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     return Container(
-      decoration: const BoxDecoration(gradient: AppColors.bgGradient),
+      decoration: BoxDecoration(gradient: AppColors.bgGradient),
       child: Scaffold(
         backgroundColor: Colors.transparent,
         appBar: AppBar(
           leading: IconButton(
-            icon: const Icon(Icons.arrow_back_rounded, color: AppColors.text),
+            icon: Icon(Icons.arrow_back_rounded, color: AppColors.text),
             onPressed: () => Navigator.pop(context),
           ),
           title: Text(_isEdit ? 'Edit event' : 'New event'),
@@ -184,7 +298,7 @@ class _EventEditScreenState extends State<EventEditScreen> {
           child: Column(children: [
             _card(TextField(
               controller: _title,
-              style: const TextStyle(
+              style: TextStyle(
                   fontFamily: 'Inter', fontSize: 18, fontWeight: FontWeight.w700, color: AppColors.text),
               decoration: const InputDecoration(
                   labelText: 'Title', border: InputBorder.none, enabledBorder: InputBorder.none,
@@ -192,7 +306,7 @@ class _EventEditScreenState extends State<EventEditScreen> {
             )),
             const SizedBox(height: 12),
             _card(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              const Text('CATEGORY', style: TextStyle(fontFamily: 'Inter', fontSize: 11, letterSpacing: 2, color: AppColors.muted)),
+              Text('CATEGORY', style: TextStyle(fontFamily: 'Inter', fontSize: 11, letterSpacing: 2, color: AppColors.muted)),
               const SizedBox(height: 10),
               Wrap(
                 spacing: 8,
@@ -226,11 +340,11 @@ class _EventEditScreenState extends State<EventEditScreen> {
             _card(Column(children: [
               ListTile(
                 contentPadding: EdgeInsets.zero,
-                title: const Text('Date',
+                title: Text('Date',
                     style: TextStyle(fontFamily: 'Inter', fontWeight: FontWeight.w600, color: AppColors.text)),
                 subtitle: Text(DateFormat('EEEE, MMM d, yyyy').format(_date),
-                    style: const TextStyle(color: AppColors.muted, fontFamily: 'Inter')),
-                trailing: const Icon(Icons.calendar_today_outlined, color: AppColors.accent),
+                    style: TextStyle(color: AppColors.muted, fontFamily: 'Inter')),
+                trailing: Icon(Icons.calendar_today_outlined, color: AppColors.accent),
                 onTap: () async {
                   final first = DateTime(2000);
                   final last = DateTime(2100);
@@ -253,19 +367,25 @@ class _EventEditScreenState extends State<EventEditScreen> {
               const Divider(height: 1),
               SwitchListTile(
                 contentPadding: EdgeInsets.zero,
-                title: const Text('All day',
+                title: Text('All day',
                     style: TextStyle(fontFamily: 'Inter', fontWeight: FontWeight.w600, color: AppColors.text)),
                 value: _allDay,
-                onChanged: (v) => setState(() => _allDay = v),
+                onChanged: (v) => setState(() {
+                  _allDay = v;
+                  if (!v) {
+                    _start ??= const TimeOfDay(hour: 9, minute: 0);
+                    _end ??= const TimeOfDay(hour: 10, minute: 0);
+                  }
+                }),
               ),
               if (!_allDay) ...[
                 const Divider(height: 1),
                 ListTile(
                   contentPadding: EdgeInsets.zero,
-                  title: const Text('Start time',
+                  title: Text('Start time',
                       style: TextStyle(fontFamily: 'Inter', fontWeight: FontWeight.w600, color: AppColors.text)),
                   subtitle: Text(_start == null ? 'Not set' : _start!.format(context),
-                      style: const TextStyle(color: AppColors.muted, fontFamily: 'Inter')),
+                      style: TextStyle(color: AppColors.muted, fontFamily: 'Inter')),
                   onTap: () async {
                     final t = await showTimePicker(
                         context: context, initialTime: _start ?? TimeOfDay.now());
@@ -275,10 +395,10 @@ class _EventEditScreenState extends State<EventEditScreen> {
                 const Divider(height: 1),
                 ListTile(
                   contentPadding: EdgeInsets.zero,
-                  title: const Text('End time',
+                  title: Text('End time',
                       style: TextStyle(fontFamily: 'Inter', fontWeight: FontWeight.w600, color: AppColors.text)),
                   subtitle: Text(_end == null ? 'Not set' : _end!.format(context),
-                      style: const TextStyle(color: AppColors.muted, fontFamily: 'Inter')),
+                      style: TextStyle(color: AppColors.muted, fontFamily: 'Inter')),
                   onTap: () async {
                     final t = await showTimePicker(
                         context: context, initialTime: _end ?? TimeOfDay.now());
@@ -289,11 +409,49 @@ class _EventEditScreenState extends State<EventEditScreen> {
               const Divider(height: 1),
               SwitchListTile(
                 contentPadding: EdgeInsets.zero,
-                title: const Text('Reminder',
+                title: Text('Reminder',
                     style: TextStyle(fontFamily: 'Inter', fontWeight: FontWeight.w600, color: AppColors.text)),
+                subtitle: Text(
+                    _reminder
+                        ? (_specs.isEmpty
+                            ? (_allDay ? '9am the day before' : '1 hour before')
+                            : _specs.map((s) => s.label).join(' · '))
+                        : 'Off',
+                    style: TextStyle(
+                        color: AppColors.muted, fontFamily: 'Inter', fontSize: 12.5)),
                 value: _reminder,
-                onChanged: (v) => setState(() => _reminder = v),
+                onChanged: (v) => setState(() {
+                  _reminder = v;
+                  if (v && _specs.isEmpty) {
+                    _specs = [
+                      _allDay
+                          ? ReminderSpec.allDayDefault
+                          : ReminderSpec.timedDefault
+                    ];
+                  }
+                }),
               ),
+              if (_reminder) ...[
+                const Divider(height: 1),
+                Padding(
+                  padding: const EdgeInsets.only(top: 12, bottom: 4),
+                  child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text('REMIND ME',
+                            style: TextStyle(
+                                fontFamily: 'Inter',
+                                fontSize: 11,
+                                letterSpacing: 2,
+                                color: AppColors.muted)),
+                        const SizedBox(height: 10),
+                        Wrap(spacing: 8, runSpacing: 8, children: [
+                          ..._presets.map(_presetChip),
+                          _customChip(),
+                        ]),
+                      ]),
+                ),
+              ],
             ])),
             const SizedBox(height: 12),
             _card(Column(children: [
@@ -329,7 +487,7 @@ class _EventEditScreenState extends State<EventEditScreen> {
         width: double.infinity,
         padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: AppColors.surface,
           borderRadius: BorderRadius.circular(22),
           boxShadow: AppColors.cardShadow,
         ),

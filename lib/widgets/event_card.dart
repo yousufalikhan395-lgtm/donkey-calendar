@@ -53,7 +53,7 @@ class EventCard extends StatelessWidget {
                 Expanded(
                   child: Text(
                     event.title,
-                    style: const TextStyle(
+                    style: TextStyle(
                         fontFamily: 'Inter',
                         fontSize: 20,
                         fontWeight: FontWeight.w700,
@@ -62,7 +62,7 @@ class EventCard extends StatelessWidget {
                   ),
                 ),
                 if (event.status == 'completed')
-                  const Icon(Icons.check_circle, color: AppColors.accent, size: 22),
+                  Icon(Icons.check_circle, color: AppColors.accent, size: 22),
               ],
             ),
             const SizedBox(height: 10),
@@ -70,10 +70,10 @@ class EventCard extends StatelessWidget {
               padding: const EdgeInsets.only(left: 66),
               child: Row(
                 children: [
-                  const Icon(Icons.access_time_rounded, size: 16, color: AppColors.muted),
+                  Icon(Icons.access_time_rounded, size: 16, color: AppColors.muted),
                   const SizedBox(width: 5),
                   Text(_timeLabel(),
-                      style: const TextStyle(
+                      style: TextStyle(
                           fontFamily: 'Inter', fontSize: 14, color: AppColors.text)),
                   const SizedBox(width: 10),
                   Container(
@@ -124,16 +124,16 @@ class _ActionChip extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: AppColors.surface,
           borderRadius: BorderRadius.circular(100),
           border: Border.all(color: AppColors.line),
         ),
         child: Text(label,
-            style: const TextStyle(
+            style: TextStyle(
                 fontFamily: 'Inter',
                 fontSize: 13,
                 fontWeight: FontWeight.w600,
-                color: AppColors.accentDark)),
+                color: AppColors.accentInk)),
       ),
     );
   }

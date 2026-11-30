@@ -41,7 +41,7 @@ class _EventPreviewCardState extends State<EventPreviewCard> {
       margin: const EdgeInsets.only(bottom: 12),
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: AppColors.surface,
         borderRadius: BorderRadius.circular(24),
         boxShadow: AppColors.cardShadow,
       ),
@@ -49,7 +49,7 @@ class _EventPreviewCardState extends State<EventPreviewCard> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text('FOUND ${widget.events.length} POSSIBLE EVENTS',
-              style: const TextStyle(
+              style: TextStyle(
                   fontFamily: 'Inter',
                   fontSize: 11,
                   letterSpacing: 1.6,
@@ -65,7 +65,7 @@ class _EventPreviewCardState extends State<EventPreviewCard> {
                     controlAffinity: ListTileControlAffinity.leading,
                     activeColor: AppColors.accent,
                     title: Text(_label(widget.events[i]),
-                        style: const TextStyle(
+                        style: TextStyle(
                             fontFamily: 'Inter', fontSize: 13.5, color: AppColors.text)),
                     onChanged: (v) => setState(() => _selected[i] = v ?? false),
                   )),

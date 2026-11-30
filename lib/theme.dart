@@ -1,33 +1,62 @@
 import 'package:flutter/material.dart';
 
-/// Donkey Calendar light theme — soft pastel greens, white cards,
-/// deep-green ink. Fresh start, separate identity from Donkey Chat.
+/// Donkey Calendar palette.
+///
+/// Colours are getters because the app supports a runtime light/dark switch.
+/// [AppColors.apply] is called from the app shell before each frame, so widgets
+/// can keep using `AppColors.text` etc. without a context lookup.
 class AppColors {
-  static const bgTop = Color(0xFFDCE9FA);
-  static const bgMid = Color(0xFFDFF1E4);
-  static const bgBottom = Color(0xFFF2F7F0);
-  static const bg = Color(0xFFEAF3EC);
+  static bool _dark = false;
+  static bool get isDark => _dark;
 
-  static const surface = Colors.white;
-  static const surface2 = Color(0xFFE7F2EA);
-  static const text = Color(0xFF21302A);
-  static const muted = Color(0xFF7C8C84);
-  static const accent = Color(0xFF25935B);
-  static const accentDark = Color(0xFF1E4A3A);
-  static const onAccent = Colors.white;
-  static const line = Color(0xFFE0E9E3);
-  static const accentSoft = Color(0xFFDDF0E2);
-  static const accentGlow = Color(0x6625935B);
+  static void apply(bool dark) => _dark = dark;
 
-  static const bgGradient = LinearGradient(
-    begin: Alignment.topCenter,
-    end: Alignment.bottomCenter,
-    colors: [bgTop, bgMid, bgBottom],
-  );
+  static Color get bgTop =>
+      _dark ? const Color(0xFF08120E) : const Color(0xFFDCE9FA);
+  static Color get bgMid =>
+      _dark ? const Color(0xFF0D1914) : const Color(0xFFDFF1E4);
+  static Color get bgBottom =>
+      _dark ? const Color(0xFF08100C) : const Color(0xFFF2F7F0);
+  static Color get bg =>
+      _dark ? const Color(0xFF0C1511) : const Color(0xFFEAF3EC);
 
-  static const cardShadow = [
-    BoxShadow(color: Color(0x14304A3C), blurRadius: 18, offset: Offset(0, 8)),
-  ];
+  static Color get surface =>
+      _dark ? const Color(0xFF16221C) : Colors.white;
+  static Color get surface2 =>
+      _dark ? const Color(0xFF1E2D26) : const Color(0xFFE7F2EA);
+  static Color get text =>
+      _dark ? const Color(0xFFE9F2ED) : const Color(0xFF21302A);
+  static Color get muted =>
+      _dark ? const Color(0xFF9BAFA4) : const Color(0xFF7C8C84);
+  static Color get accent =>
+      _dark ? const Color(0xFF45C486) : const Color(0xFF25935B);
+  static Color get accentDark =>
+      _dark ? const Color(0xFF2C6B51) : const Color(0xFF1E4A3A);
+  /// Foreground green for text/icons (readable on dark surfaces).
+  static Color get accentInk => _dark ? accent : accentDark;
+  static Color get onAccent => Colors.white;
+  static Color get line =>
+      _dark ? const Color(0xFF2A3A33) : const Color(0xFFE0E9E3);
+  static Color get accentSoft =>
+      _dark ? const Color(0xFF1B3128) : const Color(0xFFDDF0E2);
+  static Color get accentGlow =>
+      _dark ? const Color(0x6645C486) : const Color(0x6625935B);
+
+  static LinearGradient get bgGradient => LinearGradient(
+        begin: Alignment.topCenter,
+        end: Alignment.bottomCenter,
+        colors: [bgTop, bgMid, bgBottom],
+      );
+
+  static List<BoxShadow> get cardShadow => [
+        BoxShadow(
+          color: _dark
+              ? const Color(0x66000000)
+              : const Color(0x14304A3C),
+          blurRadius: 18,
+          offset: const Offset(0, 8),
+        ),
+      ];
 }
 
 class CategoryStyle {
@@ -65,8 +94,17 @@ class CategoryStyle {
     'other': other,
   };
 
-  static CategoryStyle of(String? category) =>
-      all[category?.toLowerCase().trim()] ?? other;
+  static CategoryStyle of(String? category) {
+    final base = all[category?.toLowerCase().trim()] ?? other;
+    if (!AppColors.isDark) return base;
+    // Soften the pastel chips for dark backgrounds.
+    return CategoryStyle(
+      label: base.label,
+      bg: Color.alphaBlend(base.bg.withValues(alpha: 0.16), AppColors.surface),
+      fg: Color.lerp(base.fg, Colors.white, 0.45)!,
+      icon: base.icon,
+    );
+  }
 
   static String normalize(String? category) {
     final c = category?.toLowerCase().trim() ?? '';
@@ -87,15 +125,18 @@ TextStyle eyebrowStyle(BuildContext context, {Color? color}) => TextStyle(
     );
 
 /// Instrument Serif italic accent.
-const TextStyle serifEm = TextStyle(
-  fontFamily: 'InstrumentSerif',
-  fontStyle: FontStyle.italic,
-  fontWeight: FontWeight.w400,
-  color: AppColors.accent,
-);
+TextStyle get serifEm => TextStyle(
+      fontFamily: 'InstrumentSerif',
+      fontStyle: FontStyle.italic,
+      fontWeight: FontWeight.w400,
+      color: AppColors.accent,
+    );
 
-ThemeData buildAppTheme() {
-  const scheme = ColorScheme.light(
+ThemeData buildAppTheme({bool dark = false}) {
+  AppColors.apply(dark);
+
+  final scheme = ColorScheme(
+    brightness: dark ? Brightness.dark : Brightness.light,
     primary: AppColors.accent,
     onPrimary: AppColors.onAccent,
     secondary: AppColors.accentDark,
@@ -104,11 +145,12 @@ ThemeData buildAppTheme() {
     onSurface: AppColors.text,
     onSurfaceVariant: AppColors.muted,
     outline: AppColors.line,
-    error: Color(0xFFBC4A2C),
+    error: const Color(0xFFD26A4C),
     onError: Colors.white,
+    surfaceContainerHighest: AppColors.surface2,
   );
 
-  final textTheme = const TextTheme(
+  final textTheme = TextTheme(
     displaySmall: TextStyle(
         fontFamily: 'Inter',
         fontSize: 30,
@@ -155,24 +197,24 @@ ThemeData buildAppTheme() {
         color: AppColors.muted),
   ).apply(bodyColor: AppColors.text, displayColor: AppColors.text);
 
-  const inputBorder = OutlineInputBorder(
-    borderRadius: BorderRadius.all(Radius.circular(24)),
+  final inputBorder = OutlineInputBorder(
+    borderRadius: const BorderRadius.all(Radius.circular(24)),
     borderSide: BorderSide(color: AppColors.line),
   );
-  const inputBorderFocused = OutlineInputBorder(
-    borderRadius: BorderRadius.all(Radius.circular(24)),
+  final inputBorderFocused = OutlineInputBorder(
+    borderRadius: const BorderRadius.all(Radius.circular(24)),
     borderSide: BorderSide(color: AppColors.accent, width: 1.4),
   );
 
   return ThemeData(
     useMaterial3: true,
-    brightness: Brightness.light,
+    brightness: dark ? Brightness.dark : Brightness.light,
     fontFamily: 'Inter',
     colorScheme: scheme,
     scaffoldBackgroundColor: AppColors.bg,
     splashFactory: InkSparkle.splashFactory,
     textTheme: textTheme,
-    appBarTheme: const AppBarTheme(
+    appBarTheme: AppBarTheme(
       backgroundColor: Colors.transparent,
       surfaceTintColor: Colors.transparent,
       elevation: 0,
@@ -185,9 +227,9 @@ ThemeData buildAppTheme() {
           fontWeight: FontWeight.w700,
           color: AppColors.text),
     ),
-    dividerTheme: const DividerThemeData(color: AppColors.line, thickness: 1, space: 1),
+    dividerTheme: DividerThemeData(color: AppColors.line, thickness: 1, space: 1),
     snackBarTheme: SnackBarThemeData(
-      backgroundColor: AppColors.accentDark,
+      backgroundColor: dark ? AppColors.surface2 : AppColors.accentDark,
       contentTextStyle: textTheme.bodyMedium?.copyWith(fontSize: 14, color: Colors.white),
       actionTextColor: Colors.white,
       behavior: SnackBarBehavior.floating,
@@ -199,14 +241,14 @@ ThemeData buildAppTheme() {
       surfaceTintColor: Colors.transparent,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(20),
-        side: const BorderSide(color: AppColors.line),
+        side: BorderSide(color: AppColors.line),
       ),
       textStyle: textTheme.bodyMedium,
     ),
-    bottomSheetTheme: const BottomSheetThemeData(
+    bottomSheetTheme: BottomSheetThemeData(
       backgroundColor: AppColors.surface,
       surfaceTintColor: Colors.transparent,
-      shape: RoundedRectangleBorder(
+      shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
       ),
       showDragHandle: false,
@@ -216,32 +258,32 @@ ThemeData buildAppTheme() {
       surfaceTintColor: Colors.transparent,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(24),
-        side: const BorderSide(color: AppColors.line),
+        side: BorderSide(color: AppColors.line),
       ),
       titleTextStyle: textTheme.headlineSmall?.copyWith(fontSize: 19),
       contentTextStyle: textTheme.bodyMedium?.copyWith(color: AppColors.muted),
     ),
-    listTileTheme: const ListTileThemeData(
+    listTileTheme: ListTileThemeData(
       textColor: AppColors.text,
       iconColor: AppColors.muted,
-      contentPadding: EdgeInsets.symmetric(horizontal: 20),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 20),
     ),
-    progressIndicatorTheme: const ProgressIndicatorThemeData(color: AppColors.accent),
+    progressIndicatorTheme: ProgressIndicatorThemeData(color: AppColors.accent),
     navigationBarTheme: NavigationBarThemeData(
-      backgroundColor: Colors.white,
+      backgroundColor: AppColors.surface,
       indicatorColor: AppColors.accentSoft,
       labelTextStyle: WidgetStateProperty.resolveWith((states) => TextStyle(
           fontFamily: 'Inter',
           fontSize: 12,
           fontWeight: FontWeight.w600,
-          color: states.contains(WidgetState.selected) ? AppColors.accentDark : AppColors.muted)),
+          color: states.contains(WidgetState.selected) ? AppColors.accentInk : AppColors.muted)),
       iconTheme: WidgetStateProperty.resolveWith((states) => IconThemeData(
-          color: states.contains(WidgetState.selected) ? AppColors.accentDark : AppColors.muted,
+          color: states.contains(WidgetState.selected) ? AppColors.accentInk : AppColors.muted,
           size: 24)),
     ),
     inputDecorationTheme: InputDecorationTheme(
       filled: true,
-      fillColor: Colors.white,
+      fillColor: AppColors.surface,
       hintStyle: textTheme.bodyMedium?.copyWith(color: AppColors.muted),
       contentPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
       border: inputBorder,
@@ -272,7 +314,7 @@ ThemeData buildAppTheme() {
     outlinedButtonTheme: OutlinedButtonThemeData(
       style: OutlinedButton.styleFrom(
         foregroundColor: AppColors.text,
-        side: const BorderSide(color: AppColors.line),
+        side: BorderSide(color: AppColors.line),
         textStyle: textTheme.labelLarge,
         padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 16),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(100)),
@@ -285,7 +327,7 @@ ThemeData buildAppTheme() {
       fillColor: WidgetStateProperty.resolveWith<Color?>((states) =>
           states.contains(WidgetState.selected) ? AppColors.accent : Colors.transparent),
       checkColor: const WidgetStatePropertyAll(Colors.white),
-      side: const BorderSide(color: AppColors.muted),
+      side: BorderSide(color: AppColors.muted),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
     ),
     switchTheme: SwitchThemeData(
@@ -294,7 +336,7 @@ ThemeData buildAppTheme() {
       trackColor: WidgetStateProperty.resolveWith((states) =>
           states.contains(WidgetState.selected) ? AppColors.accent : AppColors.line),
     ),
-    textSelectionTheme: const TextSelectionThemeData(
+    textSelectionTheme: TextSelectionThemeData(
       cursorColor: AppColors.accent,
       selectionColor: AppColors.accentSoft,
       selectionHandleColor: AppColors.accent,

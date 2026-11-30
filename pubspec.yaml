@@ -23,6 +23,7 @@ dependencies:
   timezone: ^0.9.4
   http: ^1.6.0
   encrypt: ^5.0.3
+  flutter_timezone: ^5.1.1
 
 dev_dependencies:
   flutter_launcher_icons: ^0.14.4

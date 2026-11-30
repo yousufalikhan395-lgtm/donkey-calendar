@@ -13,6 +13,8 @@ class SettingsScreen extends StatefulWidget {
   final List<BotModel> bots;
   final BotModel? currentBot;
   final ValueChanged<BotModel> onBotChanged;
+  final ThemeMode themeMode;
+  final ValueChanged<ThemeMode> onThemeModeChanged;
 
   const SettingsScreen({
     super.key,
@@ -22,6 +24,8 @@ class SettingsScreen extends StatefulWidget {
     required this.bots,
     required this.currentBot,
     required this.onBotChanged,
+    required this.themeMode,
+    required this.onThemeModeChanged,
   });
 
   @override
@@ -56,7 +60,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               decoration: BoxDecoration(
                   color: AppColors.line, borderRadius: BorderRadius.circular(2))),
           const SizedBox(height: 12),
-          const Text('SELECT AI MODEL',
+          Text('SELECT AI MODEL',
               style: TextStyle(
                   fontFamily: 'Inter',
                   fontSize: 11,
@@ -98,24 +102,24 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                 fontFamily: 'Inter',
                                 fontSize: 17,
                                 fontWeight: FontWeight.w700,
-                                color: isSel ? Colors.white : AppColors.accentDark),
+                                color: isSel ? Colors.white : AppColors.accentInk),
                           ),
                         ),
                       ),
                       title: Text(b.name,
-                          style: const TextStyle(
+                          style: TextStyle(
                               fontFamily: 'Inter',
                               fontSize: 14.5,
                               fontWeight: FontWeight.w600,
                               color: AppColors.text)),
                       subtitle: Text('${b.service} / ${b.model}',
-                          style: const TextStyle(
+                          style: TextStyle(
                               fontFamily: 'Inter', fontSize: 11.5, color: AppColors.muted)),
                       trailing: Row(mainAxisSize: MainAxisSize.min, children: [
                         if (b.supportsImage)
-                          const Icon(Icons.image_outlined, size: 16, color: AppColors.muted),
+                          Icon(Icons.image_outlined, size: 16, color: AppColors.muted),
                         if (isSel)
-                          const Icon(Icons.check_circle, color: AppColors.accent, size: 20),
+                          Icon(Icons.check_circle, color: AppColors.accent, size: 20),
                       ]),
                       onTap: () {
                         widget.onBotChanged(b);
@@ -161,7 +165,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   @override
   Widget build(BuildContext context) {
     return Container(
-      decoration: const BoxDecoration(gradient: AppColors.bgGradient),
+      decoration: BoxDecoration(gradient: AppColors.bgGradient),
       child: Scaffold(
         backgroundColor: Colors.transparent,
         appBar: AppBar(title: const Text('Settings')),
@@ -174,11 +178,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 width: 42,
                 height: 42,
                 decoration:
-                    const BoxDecoration(color: AppColors.accentSoft, shape: BoxShape.circle),
-                child: const Icon(Icons.auto_awesome, color: AppColors.accentDark, size: 20),
+                    BoxDecoration(color: AppColors.accentSoft, shape: BoxShape.circle),
+                child: Icon(Icons.auto_awesome, color: AppColors.accentInk, size: 20),
               ),
               title: Text(widget.currentBot?.name ?? 'No model',
-                  style: const TextStyle(
+                  style: TextStyle(
                       fontFamily: 'Inter',
                       fontSize: 15,
                       fontWeight: FontWeight.w600,
@@ -186,17 +190,45 @@ class _SettingsScreenState extends State<SettingsScreen> {
               subtitle: Text(widget.currentBot == null
                   ? 'Loading…'
                   : '${widget.currentBot!.service} / ${widget.currentBot!.model}',
-                  style: const TextStyle(fontFamily: 'Inter', fontSize: 12, color: AppColors.muted)),
-              trailing: const Icon(Icons.chevron_right_rounded, color: AppColors.muted),
+                  style: TextStyle(fontFamily: 'Inter', fontSize: 12, color: AppColors.muted)),
+              trailing: Icon(Icons.chevron_right_rounded, color: AppColors.muted),
               onTap: widget.bots.isEmpty ? null : _showModelSheet,
+            )),
+            _section('APPEARANCE'),
+            _card(Padding(
+              padding: const EdgeInsets.fromLTRB(18, 16, 18, 16),
+              child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('Theme',
+                        style: TextStyle(
+                            fontFamily: 'Inter',
+                            fontSize: 15,
+                            fontWeight: FontWeight.w600,
+                            color: AppColors.text)),
+                    const SizedBox(height: 4),
+                    Text('System follows your phone setting.',
+                        style: TextStyle(
+                            fontFamily: 'Inter',
+                            fontSize: 12,
+                            color: AppColors.muted)),
+                    const SizedBox(height: 12),
+                    Row(children: [
+                      _themePill('System', ThemeMode.system, Icons.brightness_auto),
+                      const SizedBox(width: 8),
+                      _themePill('Light', ThemeMode.light, Icons.light_mode_outlined),
+                      const SizedBox(width: 8),
+                      _themePill('Dark', ThemeMode.dark, Icons.dark_mode_outlined),
+                    ]),
+                  ]),
             )),
             _section('REMINDERS'),
             _card(Column(children: [
               SwitchListTile(
-                title: const Text('Reminders on by default',
+                title: Text('Reminders on by default',
                     style: TextStyle(
                         fontFamily: 'Inter', fontSize: 15, fontWeight: FontWeight.w600, color: AppColors.text)),
-                subtitle: const Text('Applies to new AI-created events',
+                subtitle: Text('Applies to new AI-created events',
                     style: TextStyle(fontFamily: 'Inter', fontSize: 12, color: AppColors.muted)),
                 value: _defaultReminder,
                 onChanged: (v) {
@@ -206,10 +238,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
               ),
               const Divider(height: 1, indent: 20, endIndent: 20),
               ListTile(
-                title: const Text('Notification permission',
+                title: Text('Notification permission',
                     style: TextStyle(
                         fontFamily: 'Inter', fontSize: 15, fontWeight: FontWeight.w600, color: AppColors.text)),
-                subtitle: const Text('Required for reminders to appear',
+                subtitle: Text('Required for reminders to appear',
                     style: TextStyle(fontFamily: 'Inter', fontSize: 12, color: AppColors.muted)),
                 trailing: TextButton(
                   onPressed: () async {
@@ -222,10 +254,31 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   child: const Text('Check'),
                 ),
               ),
+              const Divider(height: 1, indent: 20, endIndent: 20),
+              ListTile(
+                title: Text('Send a test notification',
+                    style: TextStyle(
+                        fontFamily: 'Inter', fontSize: 15, fontWeight: FontWeight.w600, color: AppColors.text)),
+                subtitle: Text('Should arrive instantly',
+                    style: TextStyle(fontFamily: 'Inter', fontSize: 12, color: AppColors.muted)),
+                trailing: TextButton(
+                  onPressed: () async {
+                    await widget.reminders.showNow(
+                      'Donkey Calendar',
+                      'Notifications are working. Reminders will show up here.',
+                    );
+                    if (context.mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+                          content: Text('Test notification sent')));
+                    }
+                  },
+                  child: const Text('Send'),
+                ),
+              ),
             ])),
             _section('DATA & PRIVACY'),
             _card(Column(children: [
-              const ListTile(
+              ListTile(
                 title: Text('Privacy',
                     style: TextStyle(
                         fontFamily: 'Inter', fontSize: 15, fontWeight: FontWeight.w600, color: AppColors.text)),
@@ -246,7 +299,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               ),
             ])),
             _section('ABOUT'),
-            _card(const ListTile(
+            _card(ListTile(
               title: Text('Donkey Calendar v1.0',
                   style: TextStyle(
                       fontFamily: 'Inter', fontSize: 15, fontWeight: FontWeight.w600, color: AppColors.text)),
@@ -259,6 +312,36 @@ class _SettingsScreenState extends State<SettingsScreen> {
     );
   }
 
+  Widget _themePill(String label, ThemeMode mode, IconData icon) {
+    final selected = widget.themeMode == mode;
+    return Expanded(
+      child: GestureDetector(
+        onTap: () => widget.onThemeModeChanged(mode),
+        child: Container(
+          padding: const EdgeInsets.symmetric(vertical: 12),
+          decoration: BoxDecoration(
+            color: selected ? AppColors.accent : AppColors.surface2,
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(
+                color: selected ? AppColors.accent : AppColors.line),
+          ),
+          child: Column(children: [
+            Icon(icon,
+                size: 20,
+                color: selected ? Colors.white : AppColors.muted),
+            const SizedBox(height: 6),
+            Text(label,
+                style: TextStyle(
+                    fontFamily: 'Inter',
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    color: selected ? Colors.white : AppColors.text)),
+          ]),
+        ),
+      ),
+    );
+  }
+
   Widget _section(String label) => Padding(
         padding: const EdgeInsets.fromLTRB(4, 18, 4, 8),
         child: Text(label, style: eyebrowStyle(context)),
@@ -266,7 +349,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
   Widget _card(Widget child) => Container(
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: AppColors.surface,
           borderRadius: BorderRadius.circular(22),
           boxShadow: AppColors.cardShadow,
         ),

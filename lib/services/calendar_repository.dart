@@ -23,6 +23,14 @@ class CalendarRepository {
             ..orderBy([(t) => OrderingTerm.asc(t.dueDate)]))
           .get();
 
+  Future<CalendarEvent?> getById(String id) =>
+      (_db.select(_db.calendarEvents)..where((t) => t.id.equals(id)))
+          .getSingleOrNull();
+
+  Future<List<CalendarEvent>> getAllIncludingHidden() => (_db.select(_db.calendarEvents)
+        ..orderBy([(t) => OrderingTerm.asc(t.dueDate)]))
+      .get();
+
   Future<List<CalendarEvent>> eventsOn(DateTime day) {
     final start = DateTime(day.year, day.month, day.day);
     final end = start.add(const Duration(days: 1));
@@ -46,6 +54,7 @@ class CalendarRepository {
     String? notes,
     bool reminderEnabled = true,
     DateTime? reminderAt,
+    String? remindersJson,
     String sourceType = 'chat_text',
     String? sourceMessageId,
     String? rawAiPayload,
@@ -60,6 +69,7 @@ class CalendarRepository {
       allDay: Value(allDay),
       reminderEnabled: Value(reminderEnabled),
       reminderAt: Value(reminderAt),
+      remindersJson: Value(remindersJson),
       location: Value(location),
       course: Value(course),
       category: Value(category),
@@ -86,6 +96,7 @@ class CalendarRepository {
           allDay: Value(e.allDay),
           reminderEnabled: Value(e.reminderEnabled),
           reminderAt: Value(e.reminderAt),
+          remindersJson: Value(e.remindersJson),
           location: Value(e.location),
           course: Value(e.course),
           category: Value(e.category),
@@ -123,16 +134,32 @@ class CalendarRepository {
     String? notes,
     bool? reminderEnabled,
     DateTime? reminderAt,
+    String? remindersJson,
     String? status,
     bool clearTimes = false,
     bool clearLocation = false,
     bool clearCourse = false,
     bool clearNotes = false,
     bool clearReminderAt = false,
+    bool clearReminders = false,
   }) async {
     final e = await (_db.select(_db.calendarEvents)
               ..where((t) => t.id.equals(id)))
             .getSingle();
+
+    // Moving an event by whole days should move an absolute reminder with it,
+    // otherwise it keeps pointing at the old date and silently never fires.
+    var effectiveReminderAt = reminderAt;
+    var effectiveRemindersJson = remindersJson;
+    if (dueDate != null && reminderAt == null && remindersJson == null) {
+      final oldDay = DateTime(e.dueDate.year, e.dueDate.month, e.dueDate.day);
+      final newDay = DateTime(dueDate.year, dueDate.month, dueDate.day);
+      final delta = newDay.difference(oldDay).inDays;
+      if (delta != 0 && e.reminderAt != null) {
+        effectiveReminderAt = e.reminderAt!.add(Duration(days: delta));
+      }
+    }
+
     final updated = e.copyWith(
       title: title ?? e.title,
       dueDate: dueDate ?? e.dueDate,
@@ -149,7 +176,10 @@ class CalendarRepository {
       reminderEnabled: reminderEnabled ?? e.reminderEnabled,
       reminderAt: clearReminderAt
           ? const Value(null)
-          : Value(reminderAt ?? e.reminderAt),
+          : Value(effectiveReminderAt ?? e.reminderAt),
+      remindersJson: clearReminders
+          ? const Value(null)
+          : Value(effectiveRemindersJson ?? e.remindersJson),
       status: status ?? e.status,
       updatedAt: DateTime.now(),
     );

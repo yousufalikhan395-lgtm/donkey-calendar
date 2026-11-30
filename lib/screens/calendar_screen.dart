@@ -35,14 +35,14 @@ class _CalendarScreenState extends State<CalendarScreen> {
   @override
   Widget build(BuildContext context) {
     return Container(
-      decoration: const BoxDecoration(gradient: AppColors.bgGradient),
+      decoration: BoxDecoration(gradient: AppColors.bgGradient),
       child: Scaffold(
         backgroundColor: Colors.transparent,
         appBar: AppBar(
           title: const Text('Calendar'),
           actions: [
             IconButton(
-              icon: const Icon(Icons.add_circle, color: AppColors.accent, size: 28),
+              icon: Icon(Icons.add_circle, color: AppColors.accent, size: 28),
               tooltip: 'Add event',
               onPressed: () => _openEditor(null),
             ),
@@ -68,7 +68,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
                 Container(
                   padding: const EdgeInsets.all(12),
                   decoration: BoxDecoration(
-                    color: Colors.white,
+                    color: AppColors.surface,
                     borderRadius: BorderRadius.circular(28),
                     boxShadow: AppColors.cardShadow,
                   ),
@@ -80,7 +80,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
                     eventLoader: forDay,
                     calendarFormat: CalendarFormat.month,
                     startingDayOfWeek: StartingDayOfWeek.monday,
-                    headerStyle: const HeaderStyle(
+                    headerStyle: HeaderStyle(
                       formatButtonVisible: false,
                       titleCentered: true,
                       titleTextStyle: TextStyle(
@@ -88,11 +88,11 @@ class _CalendarScreenState extends State<CalendarScreen> {
                           fontSize: 16,
                           fontWeight: FontWeight.w700,
                           color: AppColors.text),
-                      leftChevronIcon: Icon(Icons.chevron_left, color: AppColors.accentDark),
+                      leftChevronIcon: Icon(Icons.chevron_left, color: AppColors.accentInk),
                       rightChevronIcon:
-                          Icon(Icons.chevron_right, color: AppColors.accentDark),
+                          Icon(Icons.chevron_right, color: AppColors.accentInk),
                     ),
-                    daysOfWeekStyle: const DaysOfWeekStyle(
+                    daysOfWeekStyle: DaysOfWeekStyle(
                       weekdayStyle: TextStyle(
                           fontFamily: 'Inter', fontSize: 11, color: AppColors.muted, letterSpacing: 1),
                       weekendStyle: TextStyle(
@@ -100,9 +100,9 @@ class _CalendarScreenState extends State<CalendarScreen> {
                     ),
                     calendarStyle: CalendarStyle(
                       defaultTextStyle:
-                          const TextStyle(fontFamily: 'Inter', color: AppColors.text),
+                          TextStyle(fontFamily: 'Inter', color: AppColors.text),
                       weekendTextStyle:
-                          const TextStyle(fontFamily: 'Inter', color: AppColors.text),
+                          TextStyle(fontFamily: 'Inter', color: AppColors.text),
                       outsideTextStyle:
                           TextStyle(fontFamily: 'Inter', color: AppColors.muted.withValues(alpha: 0.5)),
                       todayDecoration: BoxDecoration(
@@ -110,15 +110,15 @@ class _CalendarScreenState extends State<CalendarScreen> {
                           shape: BoxShape.circle,
                           border: Border.all(color: AppColors.accent)),
                       selectedDecoration:
-                          const BoxDecoration(color: AppColors.accentDark, shape: BoxShape.circle),
+                          BoxDecoration(color: AppColors.accentDark, shape: BoxShape.circle),
                       selectedTextStyle: const TextStyle(
                           fontFamily: 'Inter', color: Colors.white, fontWeight: FontWeight.w700),
-                      todayTextStyle: const TextStyle(
+                      todayTextStyle: TextStyle(
                           fontFamily: 'Inter',
-                          color: AppColors.accentDark,
+                          color: AppColors.accentInk,
                           fontWeight: FontWeight.w700),
                       markerDecoration:
-                          const BoxDecoration(color: AppColors.accent, shape: BoxShape.circle),
+                          BoxDecoration(color: AppColors.accent, shape: BoxShape.circle),
                       markersMaxCount: 3,
                     ),
                     onDaySelected: (sel, focused) => setState(() {
@@ -137,10 +137,10 @@ class _CalendarScreenState extends State<CalendarScreen> {
                   Container(
                     padding: const EdgeInsets.all(24),
                     decoration: BoxDecoration(
-                      color: Colors.white.withValues(alpha: 0.75),
+                      color: AppColors.surface.withValues(alpha: 0.75),
                       borderRadius: BorderRadius.circular(24),
                     ),
-                    child: const Center(
+                    child: Center(
                       child: Text('Nothing due this day.',
                           style: TextStyle(fontFamily: 'Inter', color: AppColors.muted)),
                     ),
@@ -153,7 +153,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
                       margin: const EdgeInsets.only(bottom: 10),
                       padding: const EdgeInsets.all(14),
                       decoration: BoxDecoration(
-                        color: Colors.white,
+                        color: AppColors.surface,
                         borderRadius: BorderRadius.circular(22),
                         boxShadow: AppColors.cardShadow,
                       ),
@@ -184,7 +184,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
                                 e.allDay || e.startTime == null
                                     ? 'All day'
                                     : DateFormat('h:mm a').format(e.startTime!),
-                                style: const TextStyle(
+                                style: TextStyle(
                                     fontFamily: 'Inter', fontSize: 12.5, color: AppColors.muted),
                               ),
                               const SizedBox(width: 8),
@@ -202,7 +202,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
                             ]),
                           ]),
                         ),
-                        const Icon(Icons.chevron_right_rounded, color: AppColors.muted),
+                        Icon(Icons.chevron_right_rounded, color: AppColors.muted),
                       ]),
                     ),
                   );

@@ -17,6 +17,7 @@ import '../services/reminder_scheduler.dart';
 import '../services/storage_service.dart';
 import '../services/tool_call_parser.dart';
 import '../theme.dart';
+import '../widgets/change_card.dart';
 import '../widgets/event_card.dart';
 import '../widgets/event_preview_card.dart';
 import 'event_edit_screen.dart';
@@ -137,7 +138,10 @@ class _AiChatScreenState extends State<AiChatScreen> {
               ? 'all-day'
               : fmtTime(e.startTime!);
           final d = '${e.dueDate.year}-${e.dueDate.month.toString().padLeft(2, '0')}-${e.dueDate.day.toString().padLeft(2, '0')}';
-          return '${e.id} | $d | $time | ${e.title} | ${e.category ?? 'other'}';
+          final reminder = !e.reminderEnabled
+              ? 'off'
+              : widget.reminders.specsFor(e).map((s) => s.label).join('+');
+          return '${e.id} | $d | $time | ${e.title} | ${e.category ?? 'other'} | $reminder';
         }).join('\n');
       }
     } catch (_) {}
@@ -187,6 +191,11 @@ class _AiChatScreenState extends State<AiChatScreen> {
     );
 
     var visible = parsed.visibleText;
+    if (execResult.listText != null) {
+      visible = visible.isEmpty
+          ? execResult.listText!
+          : '$visible\n\n${execResult.listText}';
+    }
     final err = parsed.error ?? execResult.error;
     final idx = _messages.length - 1;
     setState(() {
@@ -197,6 +206,7 @@ class _AiChatScreenState extends State<AiChatScreen> {
         timestamp: aiMsg.timestamp,
         savedEvents: execResult.savedEvents.isNotEmpty ? execResult.savedEvents : null,
         changes: execResult.changes.isNotEmpty ? execResult.changes : null,
+        notes: execResult.notes.isNotEmpty ? execResult.notes : null,
         pendingBatch: execResult.pendingBatches.isNotEmpty ? execResult.pendingBatches.first : null,
         parseError: err,
       );
@@ -234,15 +244,42 @@ class _AiChatScreenState extends State<AiChatScreen> {
     setState(() {
       final i = _messages.indexOf(msg);
       if (i >= 0) {
-        _messages[i] = ChatMessage(
-          id: msg.id, role: msg.role, content: msg.content, timestamp: msg.timestamp,
-          imagePath: msg.imagePath,
-          savedEvents: events.isEmpty ? null : events,
-          pendingBatch: msg.pendingBatch, parseError: msg.parseError,
+        _messages[i] = msg.copyWith(
+          savedEvents: List<CalendarEvent>.of(events),
+          clearSavedEvents: events.isEmpty,
         );
       }
     });
     _toast('Event deleted');
+  }
+
+  /// Refresh a chat event card after it was edited (or removed) in the editor.
+  Future<void> _editSavedEvent(
+      ChatMessage msg, int index, CalendarEvent event) async {
+    await Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => EventEditScreen(
+            event: event, repo: widget.repo, reminders: widget.reminders),
+      ),
+    );
+    final fresh = await widget.repo.getById(event.id);
+    final events = List<CalendarEvent>.of(msg.savedEvents ?? []);
+    if (index >= events.length) return;
+    setState(() {
+      final i = _messages.indexOf(msg);
+      if (i < 0) return;
+      if (fresh == null) {
+        events.removeAt(index);
+        _messages[i] = msg.copyWith(
+          savedEvents: events,
+          clearSavedEvents: events.isEmpty,
+        );
+      } else {
+        events[index] = fresh;
+        _messages[i] = msg.copyWith(savedEvents: events);
+      }
+    });
   }
 
   Future<void> _undoChange(ChatMessage msg, int index) async {
@@ -250,33 +287,22 @@ class _AiChatScreenState extends State<AiChatScreen> {
     if (index >= changes.length) return;
     final c = changes[index];
     final before = c.before;
+    if (before == null) return;
     try {
-      if (c.type == 'deleted') {
-        // Restore the deleted event.
-        if (before != null) {
-          final restored =
-              before.copyWith(status: 'active', updatedAt: DateTime.now());
-          await widget.repo.update(restored);
-          await widget.reminders.schedule(restored);
-        }
-      } else if (before != null) {
-        // Restore previous field values for update/complete/reminder.
-        final restored =
-            before.copyWith(updatedAt: DateTime.now());
-        await widget.repo.update(restored);
-        await widget.reminders.cancel(restored.id);
-        if (restored.status == 'active') await widget.reminders.schedule(restored);
+      // Put the event back exactly as it was before the tool ran.
+      final restored = before.copyWith(updatedAt: DateTime.now());
+      await widget.repo.update(restored);
+      await widget.reminders.cancel(restored.id);
+      if (restored.status == 'active' && restored.reminderEnabled) {
+        await widget.reminders.schedule(restored);
       }
       changes.removeAt(index);
       setState(() {
         final i = _messages.indexOf(msg);
         if (i >= 0) {
-          _messages[i] = ChatMessage(
-            id: msg.id, role: msg.role, content: msg.content,
-            timestamp: msg.timestamp, imagePath: msg.imagePath,
-            savedEvents: msg.savedEvents,
-            changes: changes.isEmpty ? null : changes,
-            pendingBatch: msg.pendingBatch, parseError: msg.parseError,
+          _messages[i] = msg.copyWith(
+            changes: List<EventChange>.of(changes),
+            clearChanges: changes.isEmpty,
           );
         }
       });
@@ -293,10 +319,7 @@ class _AiChatScreenState extends State<AiChatScreen> {
     }
     final i = _messages.indexOf(msg);
     if (i >= 0) {
-      setState(() => _messages[i] = ChatMessage(
-        id: msg.id, role: msg.role, content: msg.content, timestamp: msg.timestamp,
-        imagePath: msg.imagePath, parseError: msg.parseError,
-      ));
+      setState(() => _messages[i] = msg.copyWith(clearPendingBatch: true));
     }
     _toast('${selected.length} event${selected.length == 1 ? '' : 's'} saved');
   }
@@ -304,7 +327,11 @@ class _AiChatScreenState extends State<AiChatScreen> {
   void _retry() {
     if (_lastUserText == null && _lastUserImage == null) return;
     setState(() => _messages = _messages
-        .where((m) => m.content.isNotEmpty || m.savedEvents != null || m.pendingBatch != null)
+        .where((m) =>
+            m.content.isNotEmpty ||
+            m.savedEvents != null ||
+            m.pendingBatch != null ||
+            m.changes != null)
         .toList());
     _runSend(_lastUserText ?? '', _lastUserImage);
   }
@@ -320,8 +347,8 @@ class _AiChatScreenState extends State<AiChatScreen> {
       builder: (ctx) => SafeArea(
         child: Column(mainAxisSize: MainAxisSize.min, children: [
           ListTile(
-            leading: const Icon(Icons.photo_library_outlined, color: AppColors.accent),
-            title: const Text('Choose from gallery',
+            leading: Icon(Icons.photo_library_outlined, color: AppColors.accent),
+            title: Text('Choose from gallery',
                 style: TextStyle(fontFamily: 'Inter', color: AppColors.text)),
             onTap: () {
               Navigator.pop(ctx);
@@ -329,8 +356,8 @@ class _AiChatScreenState extends State<AiChatScreen> {
             },
           ),
           ListTile(
-            leading: const Icon(Icons.photo_camera_outlined, color: AppColors.accent),
-            title: const Text('Take a photo',
+            leading: Icon(Icons.photo_camera_outlined, color: AppColors.accent),
+            title: Text('Take a photo',
                 style: TextStyle(fontFamily: 'Inter', color: AppColors.text)),
             onTap: () {
               Navigator.pop(ctx);
@@ -371,18 +398,18 @@ class _AiChatScreenState extends State<AiChatScreen> {
   @override
   Widget build(BuildContext context) {
     return Container(
-      decoration: const BoxDecoration(gradient: AppColors.bgGradient),
+      decoration: BoxDecoration(gradient: AppColors.bgGradient),
       child: Scaffold(
         backgroundColor: Colors.transparent,
         appBar: AppBar(
           leading: IconButton(
-            icon: const Icon(Icons.arrow_back_rounded, color: AppColors.text),
+            icon: Icon(Icons.arrow_back_rounded, color: AppColors.text),
             onPressed: () => Navigator.pop(context),
           ),
           title: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             const Text('AI Assistant'),
             Text(widget.currentBot?.name ?? 'Loading…',
-                style: const TextStyle(
+                style: TextStyle(
                     fontFamily: 'Inter', fontSize: 12, color: AppColors.muted)),
           ]),
           actions: [
@@ -425,7 +452,7 @@ class _AiChatScreenState extends State<AiChatScreen> {
                                     bottom: 6, left: isUser ? 48 : 0, right: isUser ? 0 : 48),
                                 padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 12),
                                 decoration: BoxDecoration(
-                                  color: isUser ? AppColors.accentDark : Colors.white,
+                                  color: isUser ? AppColors.accentDark : AppColors.surface,
                                   borderRadius: BorderRadius.only(
                                     topLeft: const Radius.circular(22),
                                     topRight: const Radius.circular(22),
@@ -453,15 +480,40 @@ class _AiChatScreenState extends State<AiChatScreen> {
                               return EventCard(
                                 event: e,
                                 onUndo: () => _undoEvent(msg, j),
-                                onEdit: () async {
-                                  await Navigator.push(
-                                      context,
-                                      MaterialPageRoute(
-                                          builder: (_) => EventEditScreen(
-                                              event: e,
-                                              repo: widget.repo,
-                                              reminders: widget.reminders)));
-                                },
+                                onEdit: () => _editSavedEvent(msg, j, e),
+                                onTap: () => _editSavedEvent(msg, j, e),
+                              );
+                            }),
+                          if (msg.changes != null)
+                            ...List.generate(msg.changes!.length, (j) {
+                              return ChangeCard(
+                                change: msg.changes![j],
+                                onUndo: () => _undoChange(msg, j),
+                              );
+                            }),
+                          if (msg.notes != null)
+                            ...List.generate(msg.notes!.length, (j) {
+                              return Padding(
+                                padding: const EdgeInsets.only(
+                                    bottom: 6, right: 24),
+                                child: Row(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Icon(Icons.check_rounded,
+                                        size: 15, color: AppColors.accent),
+                                    const SizedBox(width: 6),
+                                    Expanded(
+                                      child: Text(
+                                        msg.notes![j],
+                                        style: TextStyle(
+                                            fontFamily: 'Inter',
+                                            fontSize: 12.5,
+                                            height: 1.4,
+                                            color: AppColors.muted),
+                                      ),
+                                    ),
+                                  ],
+                                ),
                               );
                             }),
                           if (msg.pendingBatch != null)
@@ -471,15 +523,8 @@ class _AiChatScreenState extends State<AiChatScreen> {
                               onCancel: () {
                                 final idx = _messages.indexOf(msg);
                                 if (idx >= 0) {
-                                  setState(() => _messages[idx] = ChatMessage(
-                                        id: msg.id,
-                                        role: msg.role,
-                                        content: msg.content,
-                                        timestamp: msg.timestamp,
-                                        imagePath: msg.imagePath,
-                                        savedEvents: msg.savedEvents,
-                                        parseError: msg.parseError,
-                                      ));
+                                  setState(() => _messages[idx] =
+                                      msg.copyWith(clearPendingBatch: true));
                                 }
                               },
                             ),
@@ -518,7 +563,7 @@ class _AiChatScreenState extends State<AiChatScreen> {
               margin: const EdgeInsets.fromLTRB(16, 0, 16, 8),
               padding: const EdgeInsets.all(8),
               decoration: BoxDecoration(
-                color: Colors.white,
+                color: AppColors.surface,
                 borderRadius: BorderRadius.circular(18),
                 boxShadow: AppColors.cardShadow,
               ),
@@ -535,7 +580,7 @@ class _AiChatScreenState extends State<AiChatScreen> {
                     onTap: () => setState(() => _pendingImage = null),
                     child: Container(
                       padding: const EdgeInsets.all(4),
-                      decoration: const BoxDecoration(
+                      decoration: BoxDecoration(
                           color: AppColors.accentDark, shape: BoxShape.circle),
                       child: const Icon(Icons.close, size: 13, color: Colors.white),
                     ),
@@ -553,7 +598,7 @@ class _AiChatScreenState extends State<AiChatScreen> {
     return ListView(
       padding: const EdgeInsets.fromLTRB(24, 24, 24, 24),
       children: [
-        const Text('Tell me what\nyour teacher said.',
+        Text('Tell me what\nyour teacher said.',
             style: TextStyle(
                 fontFamily: 'Inter',
                 fontSize: 30,
@@ -562,7 +607,7 @@ class _AiChatScreenState extends State<AiChatScreen> {
                 fontWeight: FontWeight.w800,
                 color: AppColors.text)),
         const SizedBox(height: 10),
-        const Text(
+        Text(
           'Type it casually — or snap a photo of a timetable. I will turn it into calendar events with reminders.',
           style: TextStyle(fontFamily: 'Inter', fontSize: 14.5, height: 1.6, color: AppColors.muted),
         ),
@@ -580,17 +625,17 @@ class _AiChatScreenState extends State<AiChatScreen> {
                 margin: const EdgeInsets.only(bottom: 10),
                 padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
                 decoration: BoxDecoration(
-                  color: Colors.white,
+                  color: AppColors.surface,
                   borderRadius: BorderRadius.circular(18),
                   boxShadow: AppColors.cardShadow,
                 ),
                 child: Row(children: [
                   Expanded(
                     child: Text('“$s”',
-                        style: const TextStyle(
+                        style: TextStyle(
                             fontFamily: 'Inter', fontSize: 14, color: AppColors.text)),
                   ),
-                  const Icon(Icons.north_east_rounded, color: AppColors.accent, size: 18),
+                  Icon(Icons.north_east_rounded, color: AppColors.accent, size: 18),
                 ]),
               ),
             )),
@@ -600,8 +645,8 @@ class _AiChatScreenState extends State<AiChatScreen> {
 
   Widget _inputBar() {
     return Container(
-      decoration: const BoxDecoration(
-        color: Colors.white,
+      decoration: BoxDecoration(
+        color: AppColors.surface,
         border: Border(top: BorderSide(color: AppColors.line)),
       ),
       child: SafeArea(
@@ -627,11 +672,11 @@ class _AiChatScreenState extends State<AiChatScreen> {
                   maxLines: 6,
                   cursorColor: AppColors.accent,
                   autofocus: true,
-                  style: const TextStyle(
+                  style: TextStyle(
                       fontFamily: 'Inter', fontSize: 15, height: 1.4, color: AppColors.text),
                   textInputAction: TextInputAction.send,
                   onSubmitted: _streaming ? null : (_) => _send(),
-                  decoration: const InputDecoration(
+                  decoration: InputDecoration(
                     isDense: true,
                     hintText: 'Type something…',
                     hintStyle:
@@ -670,33 +715,33 @@ class _AiChatScreenState extends State<AiChatScreen> {
   }
 
   MarkdownStyleSheet _mdStyle() => MarkdownStyleSheet(
-        p: const TextStyle(fontFamily: 'Inter', fontSize: 15, height: 1.55, color: AppColors.text),
-        strong: const TextStyle(
+        p: TextStyle(fontFamily: 'Inter', fontSize: 15, height: 1.55, color: AppColors.text),
+        strong: TextStyle(
             fontFamily: 'Inter', fontWeight: FontWeight.w700, fontSize: 15.5, color: AppColors.text),
-        em: const TextStyle(
+        em: TextStyle(
             fontFamily: 'InstrumentSerif',
             fontStyle: FontStyle.italic,
             fontSize: 17,
             color: AppColors.accent),
-        a: const TextStyle(color: AppColors.accent, decoration: TextDecoration.underline),
-        code: const TextStyle(
+        a: TextStyle(color: AppColors.accent, decoration: TextDecoration.underline),
+        code: TextStyle(
             fontFamily: 'JetBrainsMono',
             fontSize: 13,
-            color: AppColors.accentDark,
+            color: AppColors.accentInk,
             backgroundColor: AppColors.accentSoft),
         codeblockPadding: const EdgeInsets.all(12),
         codeblockDecoration: BoxDecoration(
           color: AppColors.accentSoft,
           borderRadius: BorderRadius.circular(14),
         ),
-        blockquote: const TextStyle(
+        blockquote: TextStyle(
             fontFamily: 'Inter', fontSize: 14.5, height: 1.55, color: AppColors.muted),
-        listBullet: const TextStyle(fontSize: 15, color: AppColors.accent),
-        h1: const TextStyle(
+        listBullet: TextStyle(fontSize: 15, color: AppColors.accent),
+        h1: TextStyle(
             fontFamily: 'Inter', fontSize: 22, fontWeight: FontWeight.w700, color: AppColors.text),
-        h2: const TextStyle(
+        h2: TextStyle(
             fontFamily: 'Inter', fontSize: 19, fontWeight: FontWeight.w700, color: AppColors.text),
-        h3: const TextStyle(
+        h3: TextStyle(
             fontFamily: 'Inter', fontSize: 17, fontWeight: FontWeight.w700, color: AppColors.text),
       );
 }
