@@ -1,4 +1,5 @@
 import '../db/app_database.dart';
+import '../services/calendar_tool_executor.dart';
 
 class ChatMessage {
   final String id;
@@ -9,6 +10,7 @@ class ChatMessage {
 
   // Runtime-only calendar results (not persisted to chat history).
   final List<CalendarEvent>? savedEvents;
+  final List<EventChange>? changes;
   final List<Map<String, dynamic>>? pendingBatch;
   final String? parseError;
 
@@ -19,14 +21,15 @@ class ChatMessage {
     DateTime? timestamp,
     this.imagePath,
     this.savedEvents,
+    this.changes,
     this.pendingBatch,
     this.parseError,
   }) : timestamp = timestamp ?? DateTime.now();
 
   ChatMessage copyWithContent(String content) => ChatMessage(
         id: id, role: role, content: content, timestamp: timestamp,
-        imagePath: imagePath, savedEvents: savedEvents, pendingBatch: pendingBatch,
-        parseError: parseError,
+        imagePath: imagePath, savedEvents: savedEvents, changes: changes,
+        pendingBatch: pendingBatch, parseError: parseError,
       );
 
   Map<String, dynamic> toJson() => {

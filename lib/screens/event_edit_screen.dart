@@ -64,42 +64,68 @@ class _EventEditScreenState extends State<EventEditScreen> {
       c.text.trim().isEmpty ? null : c.text.trim();
 
   Future<void> _save() async {
-    if (_title.text.trim().isEmpty) return;
-    setState(() => _saving = true);
-    final start = _allDay ? null : (_combine(_start) ?? _combine(const TimeOfDay(hour: 9, minute: 0)));
-    if (_isEdit) {
-      final updated = await widget.repo.updateEvent(
-        widget.event!.id,
-        title: _title.text.trim(),
-        dueDate: _date,
-        startTime: start,
-        endTime: _combine(_end),
-        allDay: _allDay,
-        location: _location.text.trim().isEmpty ? null : _location.text.trim(),
-        course: _course.text.trim().isEmpty ? null : _course.text.trim(),
-        category: _category,
-        notes: _clean(_notes),
-        reminderEnabled: _reminder,
-      );
-      await widget.reminders.cancel(updated.id);
-      await widget.reminders.schedule(updated);
-    } else {
-      final e = await widget.repo.create(
-        title: _title.text.trim(),
-        dueDate: _date,
-        startTime: start,
-        endTime: _combine(_end),
-        allDay: _allDay,
-        location: _clean(_location),
-        course: _clean(_course),
-        category: _category,
-        notes: _clean(_notes),
-        reminderEnabled: _reminder,
-        sourceType: 'manual',
-      );
-      await widget.reminders.schedule(e);
+    if (_title.text.trim().isEmpty) {
+      _toast('Give the event a title first');
+      return;
     }
-    if (mounted) Navigator.pop(context, true);
+    if (!mounted) return;
+    setState(() => _saving = true);
+    // When not all-day, default a missing start to 9:00 so the event stays timed.
+    final start = _allDay
+        ? null
+        : (_combine(_start) ?? DateTime(_date.year, _date.month, _date.day, 9, 0));
+    final end = _allDay ? null : _combine(_end);
+    final date = DateTime(_date.year, _date.month, _date.day);
+    try {
+      if (_isEdit) {
+        final updated = await widget.repo.updateEvent(
+          widget.event!.id,
+          title: _title.text.trim(),
+          dueDate: date,
+          startTime: start,
+          endTime: end,
+          allDay: _allDay,
+          clearTimes: _allDay,
+          location: _clean(_location),
+          course: _clean(_course),
+          category: _category,
+          notes: _clean(_notes),
+          reminderEnabled: _reminder,
+          clearLocation: _clean(_location) == null,
+          clearCourse: _clean(_course) == null,
+          clearNotes: _clean(_notes) == null,
+        );
+        await widget.reminders.cancel(updated.id);
+        await widget.reminders.schedule(updated);
+      } else {
+        final e = await widget.repo.create(
+          title: _title.text.trim(),
+          dueDate: date,
+          startTime: start,
+          endTime: end,
+          allDay: _allDay,
+          location: _clean(_location),
+          course: _clean(_course),
+          category: _category,
+          notes: _clean(_notes),
+          reminderEnabled: _reminder,
+          sourceType: 'manual',
+        );
+        await widget.reminders.schedule(e);
+      }
+      if (mounted) Navigator.pop(context, true);
+    } catch (e) {
+      if (mounted) {
+        setState(() => _saving = false);
+        _toast('Could not save: $e');
+      }
+    }
+  }
+
+  void _toast(String msg) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(msg), duration: const Duration(seconds: 2)));
   }
 
   Future<void> _delete() async {
@@ -206,13 +232,22 @@ class _EventEditScreenState extends State<EventEditScreen> {
                     style: const TextStyle(color: AppColors.muted, fontFamily: 'Inter')),
                 trailing: const Icon(Icons.calendar_today_outlined, color: AppColors.accent),
                 onTap: () async {
+                  final first = DateTime(2000);
+                  final last = DateTime(2100);
+                  // Clamp: events outside the picker range used to throw and
+                  // made date editing silently fail.
+                  var initial = DateTime(_date.year, _date.month, _date.day);
+                  if (initial.isBefore(first)) initial = first;
+                  if (initial.isAfter(last)) initial = last;
                   final d = await showDatePicker(
                     context: context,
-                    initialDate: _date,
-                    firstDate: DateTime(2024),
-                    lastDate: DateTime(2030),
+                    initialDate: initial,
+                    firstDate: first,
+                    lastDate: last,
                   );
-                  if (d != null) setState(() => _date = d);
+                  if (d != null) {
+                    setState(() => _date = DateTime(d.year, d.month, d.day));
+                  }
                 },
               ),
               const Divider(height: 1),

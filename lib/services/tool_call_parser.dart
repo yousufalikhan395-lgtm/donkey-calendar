@@ -20,6 +20,11 @@ class ToolCallParser {
   static const _open = '<tool_call>';
   static const _close = '</tool_call>';
 
+  /// Matches any casing and optional attributes/suffixes models like to add,
+  /// e.g. `<tool_call name="create_event">` or `</tool_call >`.
+  static final _openRe = RegExp(r'<tool_call\b[^>]*>', caseSensitive: false);
+  static final _closeRe = RegExp(r'</tool_call\s*>', caseSensitive: false);
+
   ParseResult parse(String text) {
     final calls = <ToolCall>[];
     final buffer = StringBuffer();
@@ -27,26 +32,29 @@ class ToolCallParser {
     var i = 0;
 
     while (i < text.length) {
-      final start = text.indexOf(_open, i);
-      if (start == -1) {
+      final open = _openRe.firstMatch(text.substring(i));
+      if (open == null) {
         buffer.write(text.substring(i));
         break;
       }
+      final start = i + open.start;
       buffer.write(text.substring(i, start));
-      final end = text.indexOf(_close, start);
-      if (end == -1) {
+      final bodyStart = i + open.end;
+      final close = _closeRe.firstMatch(text.substring(bodyStart));
+      if (close == null) {
         // Incomplete tool call at end of stream — drop it from visible text.
         error = 'The AI response was incomplete. Please try again.';
         break;
       }
-      final jsonRaw = text.substring(start + _open.length, end).trim();
+      final jsonRaw =
+          text.substring(bodyStart, bodyStart + close.start).trim();
       final call = _parseCall(jsonRaw);
       if (call != null) {
         calls.add(call);
       } else {
         error ??= 'Could not understand the event data. Please try again.';
       }
-      i = end + _close.length;
+      i = bodyStart + close.end;
     }
 
     return ParseResult(
@@ -56,37 +64,50 @@ class ToolCallParser {
     );
   }
 
+  /// Strips tool calls (and any dangling half-written one) from streamed text.
+  static String strip(String text) {
+    final out = StringBuffer();
+    var i = 0;
+    while (i < text.length) {
+      final open = _openRe.firstMatch(text.substring(i));
+      if (open == null) {
+        out.write(text.substring(i));
+        break;
+      }
+      out.write(text.substring(i, i + open.start));
+      final bodyStart = i + open.end;
+      final close = _closeRe.firstMatch(text.substring(bodyStart));
+      if (close == null) break; // still streaming the call — hide it
+      i = bodyStart + close.end;
+    }
+    return out.toString();
+  }
+
   ToolCall? _parseCall(String raw) {
     final jsonStr = _extractJson(raw);
     if (jsonStr == null) return null;
+    final decoded = _decode(jsonStr) ?? _decode(_repair(jsonStr) ?? '');
+    if (decoded is! Map) return null;
+    var name = decoded['name']?.toString();
+    var args = decoded['arguments'] ?? decoded['args'] ?? decoded['parameters'];
+    // Bare-arguments style: {"title": ..., "date": ...}
+    if (name == null) {
+      name = decoded['tool']?.toString() ?? decoded['function']?.toString();
+    }
+    if (args is String) args = _decode(args);
+    if (name == null || args is! Map) return null;
+    return ToolCall(
+      name: name.trim(),
+      arguments: Map<String, dynamic>.from(args),
+      rawJson: raw,
+    );
+  }
+
+  dynamic _decode(String s) {
     try {
-      final decoded = jsonDecode(jsonStr);
-      if (decoded is! Map) return null;
-      final name = decoded['name']?.toString();
-      final args = decoded['arguments'];
-      if (name == null || args is! Map) return null;
-      return ToolCall(
-        name: name,
-        arguments: Map<String, dynamic>.from(args),
-        rawJson: raw,
-      );
+      return jsonDecode(s);
     } catch (_) {
-      final repaired = _repair(jsonStr);
-      if (repaired == null) return null;
-      try {
-        final decoded = jsonDecode(repaired);
-        if (decoded is! Map) return null;
-        final name = decoded['name']?.toString();
-        final args = decoded['arguments'];
-        if (name == null || args is! Map) return null;
-        return ToolCall(
-          name: name,
-          arguments: Map<String, dynamic>.from(args),
-          rawJson: raw,
-        );
-      } catch (_) {
-        return null;
-      }
+      return null;
     }
   }
 

@@ -107,6 +107,9 @@ class CalendarRepository {
     await update(e.copyWith(status: 'completed'));
   }
 
+  /// Updates an event. Every field is optional; pass [clearTimes] to remove
+  /// start/end (all-day), [clearLocation]/[clearCourse]/[clearNotes] to null
+  /// them, and [clearReminderAt] to drop a custom reminder time.
   Future<CalendarEvent> updateEvent(
     String id, {
     String? title,
@@ -121,6 +124,11 @@ class CalendarRepository {
     bool? reminderEnabled,
     DateTime? reminderAt,
     String? status,
+    bool clearTimes = false,
+    bool clearLocation = false,
+    bool clearCourse = false,
+    bool clearNotes = false,
+    bool clearReminderAt = false,
   }) async {
     final e = await (_db.select(_db.calendarEvents)
               ..where((t) => t.id.equals(id)))
@@ -128,15 +136,20 @@ class CalendarRepository {
     final updated = e.copyWith(
       title: title ?? e.title,
       dueDate: dueDate ?? e.dueDate,
-      startTime: Value(startTime ?? e.startTime),
-      endTime: Value(endTime ?? e.endTime),
+      startTime: clearTimes
+          ? const Value(null)
+          : Value(startTime ?? e.startTime),
+      endTime:
+          clearTimes ? const Value(null) : Value(endTime ?? e.endTime),
       allDay: allDay ?? e.allDay,
-      location: Value(location ?? e.location),
-      course: Value(course ?? e.course),
+      location: clearLocation ? const Value(null) : Value(location ?? e.location),
+      course: clearCourse ? const Value(null) : Value(course ?? e.course),
       category: Value(category ?? e.category),
-      description: Value(notes ?? e.description),
+      description: clearNotes ? const Value(null) : Value(notes ?? e.description),
       reminderEnabled: reminderEnabled ?? e.reminderEnabled,
-      reminderAt: Value(reminderAt ?? e.reminderAt),
+      reminderAt: clearReminderAt
+          ? const Value(null)
+          : Value(reminderAt ?? e.reminderAt),
       status: status ?? e.status,
       updatedAt: DateTime.now(),
     );

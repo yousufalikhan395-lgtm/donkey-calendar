@@ -73,8 +73,8 @@ class _CalendarScreenState extends State<CalendarScreen> {
                     boxShadow: AppColors.cardShadow,
                   ),
                   child: TableCalendar<CalendarEvent>(
-                    firstDay: DateTime.utc(2024),
-                    lastDay: DateTime.utc(2030),
+                    firstDay: DateTime.utc(2000),
+                    lastDay: DateTime.utc(2100),
                     focusedDay: _focused,
                     selectedDayPredicate: (d) => isSameDay(d, _selected),
                     eventLoader: forDay,

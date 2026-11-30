@@ -96,10 +96,7 @@ class _AiChatScreenState extends State<AiChatScreen> {
     super.dispose();
   }
 
-  String _stripToolCalls(String text) {
-    final idx = text.indexOf('<tool_call>');
-    return idx == -1 ? text : text.substring(0, idx);
-  }
+  String _stripToolCalls(String text) => ToolCallParser.strip(text);
 
   void _send() {
     final text = _controller.text.trim();
@@ -130,12 +127,28 @@ class _AiChatScreenState extends State<AiChatScreen> {
     final buf = StringBuffer();
     final parser = ToolCallParser();
 
+    // Give the model the current events so it can edit/delete by id/title.
+    String? eventList;
+    try {
+      final events = await widget.repo.getAll();
+      if (events.isNotEmpty) {
+        eventList = events.map((e) {
+          final time = e.allDay || e.startTime == null
+              ? 'all-day'
+              : fmtTime(e.startTime!);
+          final d = '${e.dueDate.year}-${e.dueDate.month.toString().padLeft(2, '0')}-${e.dueDate.day.toString().padLeft(2, '0')}';
+          return '${e.id} | $d | $time | ${e.title} | ${e.category ?? 'other'}';
+        }).join('\n');
+      }
+    } catch (_) {}
+
     try {
       final stream = widget.api.sendMessage(
         message: CalendarPromptBuilder.wrapUserMessage(
           text.isEmpty
               ? 'Extract all deadlines, exams, and schedules from this image.'
               : text,
+          eventList: eventList,
         ),
         model: widget.currentBot!.model,
         service: widget.currentBot!.service,
@@ -183,6 +196,7 @@ class _AiChatScreenState extends State<AiChatScreen> {
         content: visible,
         timestamp: aiMsg.timestamp,
         savedEvents: execResult.savedEvents.isNotEmpty ? execResult.savedEvents : null,
+        changes: execResult.changes.isNotEmpty ? execResult.changes : null,
         pendingBatch: execResult.pendingBatches.isNotEmpty ? execResult.pendingBatches.first : null,
         parseError: err,
       );
@@ -229,6 +243,47 @@ class _AiChatScreenState extends State<AiChatScreen> {
       }
     });
     _toast('Event deleted');
+  }
+
+  Future<void> _undoChange(ChatMessage msg, int index) async {
+    final changes = List<EventChange>.of(msg.changes ?? []);
+    if (index >= changes.length) return;
+    final c = changes[index];
+    final before = c.before;
+    try {
+      if (c.type == 'deleted') {
+        // Restore the deleted event.
+        if (before != null) {
+          final restored =
+              before.copyWith(status: 'active', updatedAt: DateTime.now());
+          await widget.repo.update(restored);
+          await widget.reminders.schedule(restored);
+        }
+      } else if (before != null) {
+        // Restore previous field values for update/complete/reminder.
+        final restored =
+            before.copyWith(updatedAt: DateTime.now());
+        await widget.repo.update(restored);
+        await widget.reminders.cancel(restored.id);
+        if (restored.status == 'active') await widget.reminders.schedule(restored);
+      }
+      changes.removeAt(index);
+      setState(() {
+        final i = _messages.indexOf(msg);
+        if (i >= 0) {
+          _messages[i] = ChatMessage(
+            id: msg.id, role: msg.role, content: msg.content,
+            timestamp: msg.timestamp, imagePath: msg.imagePath,
+            savedEvents: msg.savedEvents,
+            changes: changes.isEmpty ? null : changes,
+            pendingBatch: msg.pendingBatch, parseError: msg.parseError,
+          );
+        }
+      });
+      _toast('Change undone');
+    } catch (e) {
+      _toast('Could not undo: $e');
+    }
   }
 
   Future<void> _confirmBatch(ChatMessage msg, List<Map<String, dynamic>> selected) async {
